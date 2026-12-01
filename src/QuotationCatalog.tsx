@@ -38,7 +38,8 @@ function SupplierPriceTrends({data,selected,onSelect}:{data:QuoteCatalogData;sel
   }).sort((a,b)=>b.trend.last!.amount-a.trend.last!.amount||a.name.localeCompare(b.name,'ko'));
   return {key,price:rows[0],series,highest:series[0]?.trend.last?.amount??0};
  }).filter(item=>item.series.length).sort((a,b)=>b.highest-a.highest||a.price.name.localeCompare(b.price.name,'ko'));
- const current=items.find(item=>item.key===selected)??items[0];
+ const graphSeries=(item:typeof items[number])=>item.price.currency==='KRW'?item.series.filter(({trend})=>trend.series.length>1&&!trend.ambiguous):[];
+ const current=items.find(item=>item.key===selected)??items.find(item=>graphSeries(item).length>0)??items[0];
  if(!current) return <section><h3>품목별 업체 단가 추이</h3><p>비교할 견적 단가가 없습니다.</p></section>;
  const {price,series}=current;
  const formatPrice=(amount:number)=>fmt(amount)+(price.currency==='KRW'?'원':' '+price.currency)+'/'+price.unit;
@@ -46,10 +47,12 @@ function SupplierPriceTrends({data,selected,onSelect}:{data:QuoteCatalogData;sel
   <h3>품목별 업체 단가 추이</h3>
   <div className="pm-controls"><label>비교 품목<select value={current.key} onChange={e=>onSelect(e.target.value)}>{items.map(item=><option value={item.key} key={item.key}>{item.price.name} · {item.price.spec||'규격 미기재'} · {item.price.quantity}{item.price.unit} · VAT {vatLabel(item.price.vat)} · {item.price.kind==='quote'?'견적':item.price.kind==='actual'?'실적':item.price.kind} · {fmt(item.highest)}{item.price.currency==='KRW'?'원':' '+item.price.currency}/{item.price.unit}</option>)}</select></label></div>
   <p className="footnote">품목과 업체는 최신 단가가 큰 순서로 표시합니다. 품명·규격·단위·통화·부가세·가격 종류·견적수량이 같은 기록을 묶습니다.</p>
+  {graphSeries(current).map(({id,name,trend})=><article key={id} className="quote-supplier"><h4>{name}</h4><PriceGraph points={trend.series}/></article>)}
   <div className="table-wrap"><table><thead><tr><th scope="col">업체</th><th scope="col">최신 단가</th><th scope="col">최신 견적일</th><th scope="col">최초 대비</th><th scope="col">이력</th></tr></thead><tbody>{series.map(({id,name,trend})=><tr key={id}><th scope="row">{name}</th><td><strong>{formatPrice(trend.last!.amount)}</strong></td><td>{trend.last!.price_date}</td><td>{trend.series.length<2||trend.ambiguous||trend.percent===null?'—':(trend.percent>0?'+':'')+fmt(trend.percent)+'%'}</td><td>{trend.series.length}개 날짜 · {trend.label}</td></tr>)}</tbody></table></div>
-  {series.map(({id,name,trend,prices})=><article key={id} className="quote-supplier">
+  {series.map(({id,name,prices})=><article key={id} className="quote-supplier">
    <h4>{name}</h4>
-   {trend.series.length>1&&!trend.ambiguous&&price.currency==='KRW'?<PriceGraph points={trend.series}/>:<p>{trend.label}</p>}
+
+
    <details><summary>날짜별 견적 근거 {prices.length}건</summary>{prices.map(p=><p key={p.id}>{p.date} · {formatPrice(p.amount)} · 견적수량 {p.quantity}{p.unit}<br/><small>{p.note}<br/>{data.documents.find(d=>d.id===p.documentId)?.paths[0]||'출처 미확인'} · {p.page}쪽</small></p>)}</details>
   </article>)}
  </section>;
