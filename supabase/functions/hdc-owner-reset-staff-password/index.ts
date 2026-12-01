@@ -24,9 +24,9 @@ Deno.serve(async (req) => {
     let input;
     try { input=JSON.parse(raw); } catch { return reply('입력 내용을 확인하세요.',400); }
     const {targetId,password,currentPassword}=input ?? {};
-    if (typeof targetId !== 'string' || typeof password !== 'string' || password.length < 12 || password.length > 72 ||
+    if (typeof targetId !== 'string' || typeof password !== 'string' || password.length < 8 || password.length > 72 ||
         new TextEncoder().encode(password).length > 72 || typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 256)
-      return reply('새 비밀번호는 12자 이상, UTF-8 72바이트 이하로 입력하세요.',400);
+      return reply('새 비밀번호는 8자 이상, UTF-8 72바이트 이하로 입력하세요.',400);
     const target=profiles.data.find(p=>p.id===targetId);
     if (!target || targetId===user.id || target.is_admin !== false || target.approved !== true)
       return reply('승인된 직원 계정만 선택할 수 있습니다.',403);
