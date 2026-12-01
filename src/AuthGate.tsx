@@ -222,8 +222,8 @@ export function AdminPanel({ onClose, onProfileChanged }: { onClose: () => void;
   <h3>{passwordTarget.display_name || '직원'} 계정 비밀번호 변경</h3>
   <p>선택한 계정 {passwordTarget.id.slice(0, 8)} · 변경 후 직원은 새 비밀번호로 로그인합니다.</p>
   <label>공장장 현재 비밀번호<input name="currentPassword" type="password" autoComplete="current-password" required maxLength={256} /></label>
-  <label>직원 새 비밀번호<input name="newPassword" type="password" autoComplete="new-password" required minLength={12} maxLength={72} /></label>
-  <label>직원 새 비밀번호 확인<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={12} maxLength={72} /></label>
+  <label>직원 새 비밀번호<input name="newPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={72} /></label>
+  <label>직원 새 비밀번호 확인<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={72} /></label>
   <button className="auth-primary" type="submit" disabled={!!busy}>{busy==='password'?'변경 중…':'비밀번호 변경 저장'}</button>
   <button className="auth-secondary" type="button" disabled={!!busy} onClick={() => {setPasswordTarget(null);setError('');}}>취소</button>
 </form>}</section>{error && <p className="auth-error" role="alert">{error}</p>}{notice && <p className="auth-success" role="status">{notice}</p>}{busy === 'seed' && <p role="status">기준자료를 확인하고 등록하는 중…</p>}</div></section></div>;
