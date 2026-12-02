@@ -8,7 +8,7 @@ export function periodicTemplates(catalog:Catalog):CatalogChecklist[]{return cat
 
 export const inspectionSlots={
  '일일':['월','화','수','목','금','토'],
- '주간':['1주차','2주차','3주차','4주차'],
+ '주간':['1주차','2주차','3주차','4주차','5주차'],
  '월간':Array.from({length:12},(_,index)=>`${index+1}월`),
 };
 export function assignInspectionSlots(templates:CatalogChecklist[],equipment:Catalog['equipment'],cycle:typeof inspectionCycles[number]){
