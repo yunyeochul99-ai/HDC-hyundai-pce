@@ -1,4 +1,3 @@
-import {waitingResult,type BottleneckRecord} from './bottleneck-review';
 import {readFollowUp} from './PriorityFollowUp';
 import './cm-improvement.css';
 import{useState}from'react';import{workIntervalMinutes,type WorkPlan}from'./maintenance';import{useSeedSection}from'./use-seed-section';
@@ -39,25 +38,32 @@ export function PriorityInspection({initial,records,onRecord,onOpen,onStart}:{in
  </section>;
 }
 
-export function CostImpactSummary({initial,records,onEvidence}:{initial?:PreventiveDiagnosisData;records:BottleneckRecord[];onEvidence:()=>void}){
+export function CostImpactSummary({initial,onEvidence}:{initial?:PreventiveDiagnosisData;onEvidence:()=>void}){
  const section=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
+ const [quantity,setQuantity]=useState('');
  const comparison=section.value?.impactCase;
- const measured=records.filter(record=>waitingResult(record)?.saved!==undefined);
- if(!comparison&&!measured.length)return null;
+ if(!comparison||comparison.volume<=0)return null;
  const won=(value:number)=>Math.round(value).toLocaleString('ko-KR')+'원';
- const difference=comparison?comparison.external-comparison.internal:null;
- return <section className="card cm-panel" aria-label="원가 절감 근거">
-  <div className="section-title"><div><h2>원가 절감 근거</h2><p>생산 차질 비용과 개선 전후 실측을 확인합니다.</p></div><button className="secondary" type="button" onClick={onEvidence}>비용 사례 및 점검 보기</button></div>
-  {comparison&&difference!==null&&<div className="fft-limit">
-   <span className="tag amber">과거 외부 생산 추가 비용</span>
-   <h3 style={{fontSize:'clamp(1.55rem,4vw,2.5rem)',color:'#9f1239',margin:'8px 0'}}>{won(difference)}</h3>
-   <p>{comparison.period} · {comparison.volume} m³ · 외부 {won(comparison.external)} / 당사 생산비 비교 기준 {won(comparison.internal)}</p>
-   {comparison.volume>0&&<p>물량 기준 차이 약 {won(difference/comparison.volume)}/m³</p>}
-  </div>}
-  <p><strong>확정 절감액 · 확인 대기</strong> · 조치 이후 실제 비용과 증빙이 확인되면 검증할 수 있습니다.</p>
-  <p>대기시간 전후 비교 근거가 있는 개선 작업 <strong>{measured.length}건</strong></p>
+ const difference=comparison.external-comparison.internal;
+ const unitDifference=difference/comparison.volume;
+ const referenceDays=3;
+ const referenceVolume=comparison.volume/referenceDays;
+ const replacement=quantity===''?referenceVolume:Number(quantity);
+ const estimate=Number.isFinite(replacement)&&replacement>=0?replacement*unitDifference:null;
+ return <section className="card cm-panel" aria-label="설비 정지 손해">
+  <div className="section-title"><div><h2>설비 정지 손해</h2><p>시멘트 엘리베이터 정지 시 B.P 생산을 외부 레미콘으로 대체하는 시나리오입니다.</p></div><button className="secondary" type="button" onClick={onEvidence}>비용 사례 및 점검 보기</button></div>
+  <div className="fft-limit">
+   <span className="tag amber">일별 추가 비용 추정</span>
+   <h3 style={{fontSize:'clamp(1.55rem,4vw,2.5rem)',color:'#9f1239',margin:'8px 0'}}>{estimate===null?'물량 확인 필요':`약 ${won(estimate)}/일`}</h3>
+   <label>외부 대체 예상 물량 (m³/일)<input type="number" min="0" step="any" value={quantity} placeholder={referenceVolume.toFixed(2)} onChange={event=>setQuantity(event.target.value)}/></label>
+   <p>대체 물량 × 과거 평균 단가 차이(약 {won(unitDifference)}/m³). 미입력 시 과거 발주 3일 평균 {referenceVolume.toFixed(2)} m³/일을 적용합니다.</p>
+   <p>외부 구매비와 당사 생산비의 차이만 산정합니다. 수리비·납기 손해는 별도이며 실제 대체 물량과 견적에 따라 달라집니다.</p>
+  </div>
+  <p><strong>과거 B.P 외부 생산 추가 비용 {won(difference)}</strong> · {comparison.period} · {comparison.volume} m³</p>
+  <p>외부 레미콘 {won(comparison.external)} / 당사 생산비 비교 기준 {won(comparison.internal)}</p>
  </section>;
 }
+
 export function PreventiveImpact({value}:{value?:ImpactCase}){
  if(!value)return null;
  const won=(amount:number)=>amount.toLocaleString('ko-KR')+'원';
