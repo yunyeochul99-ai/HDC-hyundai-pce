@@ -1,3 +1,4 @@
+import {waitingResult,type BottleneckRecord} from './bottleneck-review';
 import {readFollowUp} from './PriorityFollowUp';
 import './cm-improvement.css';
 import{useState}from'react';import{workIntervalMinutes,type WorkPlan}from'./maintenance';import{useSeedSection}from'./use-seed-section';
@@ -38,6 +39,25 @@ export function PriorityInspection({initial,records,onRecord,onOpen,onStart}:{in
  </section>;
 }
 
+export function CostImpactSummary({initial,records,onEvidence}:{initial?:PreventiveDiagnosisData;records:BottleneckRecord[];onEvidence:()=>void}){
+ const section=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
+ const comparison=section.value?.impactCase;
+ const measured=records.filter(record=>waitingResult(record)?.saved!==undefined);
+ if(!comparison&&!measured.length)return null;
+ const won=(value:number)=>Math.round(value).toLocaleString('ko-KR')+'원';
+ const difference=comparison?comparison.external-comparison.internal:null;
+ return <section className="card cm-panel" aria-label="원가 절감 근거">
+  <div className="section-title"><div><h2>원가 절감 근거</h2><p>생산 차질 비용과 개선 전후 실측을 확인합니다.</p></div><button className="secondary" type="button" onClick={onEvidence}>비용 사례 및 점검 보기</button></div>
+  {comparison&&difference!==null&&<div className="fft-limit">
+   <span className="tag amber">과거 외부 생산 추가 비용</span>
+   <h3 style={{fontSize:'clamp(1.55rem,4vw,2.5rem)',color:'#9f1239',margin:'8px 0'}}>{won(difference)}</h3>
+   <p>{comparison.period} · {comparison.volume} m³ · 외부 {won(comparison.external)} / 당사 생산비 비교 기준 {won(comparison.internal)}</p>
+   {comparison.volume>0&&<p>물량 기준 차이 약 {won(difference/comparison.volume)}/m³</p>}
+  </div>}
+  <p><strong>확정 절감액 · 확인 대기</strong> · 조치 이후 실제 비용과 증빙이 확인되면 검증할 수 있습니다.</p>
+  <p>대기시간 전후 비교 근거가 있는 개선 작업 <strong>{measured.length}건</strong></p>
+ </section>;
+}
 export function PreventiveImpact({value}:{value?:ImpactCase}){
  if(!value)return null;
  const won=(amount:number)=>amount.toLocaleString('ko-KR')+'원';
