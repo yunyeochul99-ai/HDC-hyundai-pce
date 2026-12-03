@@ -24,8 +24,8 @@ export function PriorityInspection({initial,records,onRecord,onOpen,onStart}:{in
  const latest=linked[0];
  const followUp=latest&&readFollowUp(latest.note);
  const status=followUp?.recheck?'재확인 기록 있음':followUp?.decision||(!followUp?.location?'현장 확인 대기':'조치 결정 대기');
- return <section className="card cm-panel" aria-label="예방점검 우선 조치">
-  <div className="section-title"><div><span className="priority-inspection-label">예방점검 1순위 · {status}</span><h2>{guide.title}</h2><p>{guide.benefit}</p></div>
+ return <section className="card cm-panel" aria-label="지정된 예방점검 사례">
+  <div className="section-title"><div><span className="priority-inspection-label">기준자료 지정 사례 · {status}</span><h2>{guide.title}</h2><p>{guide.benefit} · 주요 이슈 자동 순위가 아닌 지정 사례입니다.</p></div>
   {onOpen&&<button className="secondary" type="button" onClick={onOpen}>예방점검 열기</button>}
   {onStart&&<button className="secondary" type="button" onClick={()=>onStart(guide)}>후속 점검 초안</button>}</div>
   {latest&&<div className="fft-limit"><p><strong>최근 작업 {latest.status}</strong> · {latest.assignee||'담당 미지정'} · {latest.dueDate||'기한 미지정'}</p>

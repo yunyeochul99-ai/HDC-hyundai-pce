@@ -1,4 +1,4 @@
-import{cmResult,type CMRecord}from'./cm-improvement';
+import{cmResult,type CMRecord}from'./cm-improvement.ts';
 export type BottleneckRecord=CMRecord&{dueDate?:string};
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
 export function waitingBaseline(r:CMRecord){const p=r.planning;if(!finite(p?.cmWaitBeforeMinutes)||!finite(p?.cmBeforeMinutes)||p.cmBeforeMinutes<=0||p.cmWaitBeforeMinutes>p.cmBeforeMinutes||!p.cmProcess?.trim()||!p.cmWaitReason?.trim()||!p.cmEvidence?.trim())return null;return{minutes:p.cmWaitBeforeMinutes,ratio:p.cmWaitBeforeMinutes/p.cmBeforeMinutes*100};}
