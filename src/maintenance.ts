@@ -92,6 +92,14 @@ function validDate(value: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+export function isIdleMaintenance(plan: Pick<WorkPlan,'category'|'idleEquipment'> | undefined){
+  return !!plan && (plan.category==='유휴설비관리' || plan.idleEquipment);
+}
+
+export function isSeparateWork(plan: WorkPlan | undefined, policy: MaintenancePolicy){
+  return !!plan && !isInstallation(plan) && (plan.window==='weekday' || assessPlan(plan,policy).longWork);
+}
+
 export function isInstallation(plan: Pick<WorkPlan,'category'> | undefined){return !!plan&&['신규설치','설비교체','설비해체'].includes(plan.category);}
 
 export function assessPlan(plan: WorkPlan, policy: MaintenancePolicy, status = '접수'): PlanAssessment {
