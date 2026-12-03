@@ -60,7 +60,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
   </ol></details>
   {afterActions}
   <section className="card ob-executive" aria-label="회장 보고 요약">
-   <div className="ob-head"><div><h2>경영 요약</h2>
+   <div className="ob-head"><div><h2>경영 성과·리스크 브리핑</h2>
     <p className="ob-period">{board.start} ~ {board.end}</p></div>
    </div>
    <div className="ob-cards">
