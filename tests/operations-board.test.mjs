@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildOperations, dateRange, intervalLabel, workStep } from '../src/operations-board.ts';
+const now='2026-12-03';
+const row=(id,fields={})=>({id,type:'workorder',equipmentId:'E-1',equipmentName:'설비 A',title:id,
+ status:'접수',priority:'보통',assignee:'담당',date:now,dueDate:'',note:'',items:[],...fields});
+test('KST calendar windows straddle months and years; frequency is not a view period',()=>{
+ assert.deepEqual(dateRange(now,'week'),['2026-11-30','2026-12-06']);
+ assert.deepEqual(dateRange('2027-01-01','week'),['2026-12-28','2027-01-03']);
+ assert.deepEqual(dateRange('2028-02-29','month'),['2028-02-01','2028-02-29']);
+ assert.deepEqual(dateRange('2027-01-01','year'),['2027-01-01','2027-12-31']);
+ assert.equal(intervalLabel(7,'days'),'주간');
+ assert.equal(intervalLabel(1,'months'),'월간');
+ assert.equal(intervalLabel(12,'months'),'연간');
+ assert.equal(intervalLabel(3,'months'),'3개월마다');
+ assert.equal(intervalLabel(null,'days'),'주기 미등록');
+});
+test('no keyword triage; lateness, urgency and confirmed structured evidence supply reasons',()=>{
+ const records=[row('fixed',{note:'[PDM:cement-transfer-priority]'}),
+ row('late',{dueDate:'2026-11-28'}),row('urgent',{priority:'긴급'}),row('defect',{items:[{result:'불량'}]}),
+ row('closed',{status:'완료',priority:'긴급'}),row('defect-unlinked',{type:'inspection',items:[{result:'불량'}]}),
+ row('defect-linked',{type:'inspection',items:[{result:'불량'}]}),row('link',{sourceInspectionId:'defect-linked'})];
+ const b=buildOperations(records,[],now,'week');
+ assert.deepEqual(b.focus.map(x=>x.record.id),['urgent','defect','late']);
+ assert.deepEqual(b.unlinked.map(x=>x.id),['defect-unlinked']);
+ assert.deepEqual(b.undated.map(x=>x.id),['closed']);
+});
+test('period plans separate overdue, scheduled, unsupported and future dates',()=>{
+ const p=(id,due,issues=[])=>({id,label:id,equipment:'E',due,issues,activeIds:[],source:'법정 검사'});
+ const b=buildOperations([], [p('past','2026-11-20'),p('week','2026-12-04'),p('future','2026-12-07'),p('unknown','2026-12-04',['승인 필요']),p('bad','')],now,'week');
+ assert.deepEqual(b.periodic.map(x=>x.id),['past','week']);
+ assert.deepEqual(b.missing.map(x=>x.id),['unknown','bad']);
+});
+test('repair recurrence requires same equipment and verified part, with dates; waiting compared separately',()=>{
+ const fix=(id,date)=>row(id,{status:'완료',planning:{category:'고장수리',actualEndAt:date+'T11:00',failurePart:'belt-1',failureCauseStatus:'확인',failureEvidence:'보고서',safetyChecked:true,functionChecked:true,qualityChecked:true,productionHandedOver:true}});
+ const b=buildOperations([fix('a','2026-11-15'),fix('b','2026-12-01'),row('match',{planning:{failurePart:'belt-1'}}),
+ row('other',{equipmentId:'E-2',planning:{failurePart:'belt-1'}}),
+ row('cm',{status:'완료',planning:{category:'개선보전',actualEndAt:'2026-12-01T16:00',cmBeforeMinutes:60,cmAfterMinutes:45,cmUnit:'같은 1회',cmEvidence:'기록',cmWaitBeforeMinutes:20,cmWaitAfterMinutes:5,cmProcess:'라인',cmWaitReason:'배차'}})],[],now,'month');
+ assert.deepEqual(b.focus.map(x=>x.record.id),['match']);
+ assert.ok(b.recheck.some(x=>x.id==='a'));
+ assert.equal(b.cm[0].metric.saved,15);
+ assert.equal(b.cm[0].waiting.saved,15);
+ assert.equal(workStep(row('held',{planning:{approval:'검토요청'}})),'공장장 검토 대기');
+});

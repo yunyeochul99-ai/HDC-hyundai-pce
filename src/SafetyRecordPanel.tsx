@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
 import {readableError,supabase} from './backend';
 
 const kinds={accept:'접수 확인',check:'점검 결과',disassembly:'분해 판단',stop:'운전 중지 판단',restart:'재가동 판단'} as const;
@@ -12,7 +13,7 @@ async function getState(recordId:string):Promise<State>{
   return data as State;
 }
 
-export default function SafetyRecordPanel({recordId,version,onSaved}:{recordId:string;version:number;onSaved:()=>Promise<void>}){
+export default function SafetyRecordPanel({recordId,version,onSaved,renderChecklist}:{recordId:string;version:number;onSaved:()=>Promise<void>;renderChecklist:(canWrite:boolean)=>ReactNode}){
   const [state,setState]=useState<State|null>(null);
   const [kind,setKind]=useState<Kind>('check'),[note,setNote]=useState('');
   const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState('');
@@ -22,9 +23,10 @@ export default function SafetyRecordPanel({recordId,version,onSaved}:{recordId:s
     let active=true;
     getState(recordId).then(next=>{if(active)setState(next);}).catch(()=>{if(active)setFeedback('기전·안전 기록을 조회하지 못했습니다.');});
     return ()=>{active=false;};
-  },[recordId]);
-  if(!state)return feedback?<p role="status">{feedback}</p>:null;
-  if(!state.canWrite&&!state.entries.length)return null;
+  },[recordId,version]);
+  const checklist=renderChecklist(!!state?.canWrite);
+  if(!state)return <>{feedback&&<p role="status">{feedback}</p>}{checklist}</>;
+  if(!state.canWrite&&!state.entries.length)return <>{checklist}</>;
   async function save(){
     const trimmed=note.trim();
     if(saving.current||!trimmed||trimmed.length>2000)return;
@@ -43,7 +45,7 @@ export default function SafetyRecordPanel({recordId,version,onSaved}:{recordId:s
     }catch(error){setFeedback(readableError(error));}
     finally{saving.current=false;setBusy(false);}
   }
-  return <section className="workflow-trail" aria-label="기전·안전 기록">
+  return <><section className="workflow-trail" aria-label="기전·안전 기록">
     <h3>기전·안전 기록</h3>
     <p>판단과 근거를 기록하는 기능입니다. 설비를 제어하거나 공장장 승인·완료 상태를 변경하지 않습니다.</p>
     {state.entries.length>0&&<ol>{state.entries.map(e=><li key={e.id}>
@@ -59,5 +61,5 @@ export default function SafetyRecordPanel({recordId,version,onSaved}:{recordId:s
       <button className="secondary" type="button" disabled={busy||!note.trim()} onClick={()=>void save()}>{busy?'저장 중…':'기전·안전 기록 서버에 저장'}</button>
     </>}
     {feedback&&<p role="status">{feedback}</p>}
-  </section>;
+  </section>{checklist}</>;
 }
