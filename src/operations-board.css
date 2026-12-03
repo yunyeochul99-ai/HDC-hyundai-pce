@@ -42,12 +42,12 @@
 /* The priority inspection tab is visually prominent without changing its meaning. */
 .ob-action .filter-tabs>.ob-focus-tab{
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
- min-height:48px;padding:8px 15px;border:1px solid #c8782e;border-radius:10px;
- color:#733807;background:#fff1db;font-size:15px;font-weight:750;line-height:1.2;
+ min-height:48px;padding:8px 15px;border:1px solid #628cb7;border-radius:10px;
+ color:#173b63;background:#eaf3fd;font-size:15px;font-weight:750;line-height:1.2;
 }
-.ob-action .filter-tabs>.ob-focus-tab:hover{background:#ffe3b8}
-.ob-action .filter-tabs>.ob-focus-tab[aria-pressed="true"]{background:#843a0b;border-color:#843a0b;color:#fff}
+.ob-action .filter-tabs>.ob-focus-tab:hover{background:#d6e8fa}
+.ob-action .filter-tabs>.ob-focus-tab[aria-pressed="true"]{background:#1f5084;border-color:#1f5084;color:#fff}
 .ob-action .filter-tabs>.ob-focus-tab>span{
- padding:3px 6px;border-radius:999px;background:#fff8ed;color:#733807;font-size:12px;font-weight:750;
+ padding:3px 6px;border-radius:999px;background:#f7fbff;color:#173b63;font-size:12px;font-weight:750;
 }
 .ob-action .filter-tabs>.ob-focus-tab:focus-visible{outline:2px solid #264e76;outline-offset:3px}
