@@ -1,6 +1,7 @@
 import {readFollowUp} from './PriorityFollowUp';
 import './cm-improvement.css';
-import{useState}from'react';import{workIntervalMinutes,type WorkPlan}from'./maintenance';import{useSeedSection}from'./use-seed-section';
+import{useEffect,useState}from'react';
+import {supabase} from './backend';import{workIntervalMinutes,type WorkPlan}from'./maintenance';import{useSeedSection}from'./use-seed-section';
 export type DataGuide={id:string;title:string;target:string;benefit:string;items:string[];proof:string;equipmentId?:string};
 export const dataGuides:DataGuide[]=[
 {id:'vibration',title:'1. 진동·FFT + 베어링 온도',target:'송풍기·모터·펌프·감속기',benefit:'상태 변화의 조기 발견 → 정밀점검·계획정비 판단 지원',items:['장비·부품·측정점·축 방향','측정일·회전수·부하·운전 상태','샘플링·대역·단위·부착 방식','진동 RMS·피크·원시 로그 위치','베어링 온도·주변 온도'],proof:'같은 조건의 추세와 정비 전후 재측정. 서로 다른 대역의 가속도와 속도값을 직접 비교하지 않음.'},
@@ -15,7 +16,7 @@ type Row={id:string;assignee?:string;dueDate?:string;updatedAt?:string;createdAt
 type ProposalItem={id:string;proposalNo:string;proposalDate:string;title:string;category:string;target:string;purpose:string;signals:string[];checklist:string[];statusNote:string;mappingStatus:'review_pending';source:{file:string;path:string;sha256:string;pages:string}};
 type MixRate={spec:string;date:string;external:number;internal:number;pending?:boolean};
 type ImpactCase={mixRates?:MixRate[];title:string;period:string;volume:number;external:number;internal:number;history:string;prevention:string;source:string;note:string};
-type PreventiveDiagnosisData={reviewedAt:string;notice:string;items:ProposalItem[];priority?:DataGuide;impactCase?:ImpactCase};
+type PreventiveDiagnosisData={reviewedAt:string;notice:string;items:ProposalItem[];priority?:DataGuide};
 export function PriorityInspection({initial,records,onRecord,onOpen,onStart}:{initial?:PreventiveDiagnosisData;records:Row[];onRecord:(id:string)=>void;onOpen?:()=>void;onStart?:(guide:DataGuide)=>void}){
  const section=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
  const guide=section.value?.priority;
@@ -39,12 +40,32 @@ export function PriorityInspection({initial,records,onRecord,onOpen,onStart}:{in
  </section>;
 }
 
+function useConfidentialImpact(){
+ const [value,setValue]=useState<ImpactCase|null>(null);
+ const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
+ useEffect(()=>{
+  let active=true;
+  const read=async()=>{
+   const {data,error}=await supabase.rpc('hdc_v2_confidential_impact_case');
+   if(active){setValue(error?null:data as ImpactCase|null);setStatus(error?'error':'ready');}
+  };
+  void read().catch(()=>{if(active)setStatus('error');});
+  return ()=>{active=false;};
+ },[]);
+ return {value,status};
+}
+function ConfidentialImpactPlaceholder({status}:{status:string}){
+ return <section className="card cm-panel" aria-label="대외비 비용"><h2>설비 정지 손해</h2>
+ <p>{status==='loading'?'열람 권한 확인 중…':status==='error'?'비용 자료를 확인할 수 없습니다.':'•••• · 대외비 금액 가림'}</p></section>;
+}
 export function CostImpactSummary({initial,onEvidence,onDraft}:{initial?:PreventiveDiagnosisData;onEvidence:()=>void;onDraft:(guide:DataGuide,note:string)=>void}){
  const section=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
  const [quantities,setQuantities]=useState<Record<string,string>>({});
  const [scenarioDate,setScenarioDate]=useState('');
- const comparison=section.value?.impactCase;
- if(!comparison||comparison.volume<=0)return null;
+ const confidential=useConfidentialImpact();
+ const comparison=confidential.value;
+ if(!comparison)return <ConfidentialImpactPlaceholder status={confidential.status}/>;
+ if(comparison.volume<=0)return null;
  const won=(value:number)=>Math.round(value).toLocaleString('ko-KR')+'원';
  const difference=comparison.external-comparison.internal;
  const rates=comparison.mixRates||[];
@@ -63,11 +84,10 @@ export function CostImpactSummary({initial,onEvidence,onDraft}:{initial?:Prevent
  const canDraft=valid&&Number.isFinite(total)&&Number.isFinite(volume)&&!!scenarioDate&&!!guide?.equipmentId;
  function openDraft(){
   if(!canDraft||!guide)return;
-  const details=entered.map(({rate,volume,cost})=>`- ${rate.spec} · 비교표 발주일 ${rate.date} · ${volume} m³ × (외부 ${won(rate.external)} − 당사 ${won(rate.internal)})/m³ = ${won(cost!)}${rate.pending?' · 원본 행 금액 대조 필요':''}`);
+  const details=entered.map(({rate,volume})=>`- ${rate.spec} · 비교표 발주일 ${rate.date} · ${volume} m³`);
   onDraft(guide,[
-   '정지 시 외부 레미콘 대체비 추정',`시나리오 날짜 ${scenarioDate} · 합계 ${volume.toLocaleString('ko-KR')} m³ · 약 ${won(total)}/일`,
-   ...details, '출처 · B.P 수리 기간 외부 레미콘 사용 품의 첨부 2 금액 비교표',
-   '과거 단가를 적용한 추정값입니다. 수리비·납기 손해는 별도입니다.',
+   '정지 시 외부 레미콘 대체 계획',`시나리오 날짜 ${scenarioDate} · 합계 ${volume.toLocaleString('ko-KR')} m³`,
+   ...details, '금액 산정 근거 · 권한 계정으로 설비 정지 손해 화면에서 조회',
   ].join('\n'));
  }
  return <section className="card cm-panel" aria-label="설비 정지 손해">
@@ -82,16 +102,17 @@ export function CostImpactSummary({initial,onEvidence,onDraft}:{initial?:Prevent
    <td><input type="number" min="0" step="any" value={amount} aria-label={key+' 대체 물량'} onChange={event=>setQuantities(previous=>({...previous,[key]:event.target.value}))}/></td><td>{cost===null?'—':won(cost)}</td></tr>)}</tbody></table></div>
    {valid&&<p>대체 물량 합계 <strong>{volume.toLocaleString('ko-KR')} m³/일</strong></p>}
    <p>같은 규격에 기준일이 여러 개면 이번 물량에 적용할 행에만 입력하세요. 과거 단가 기준 추정이며 수리비와 납기 손해는 별도입니다.</p>
-   <button className="primary" type="button" disabled={!canDraft} onClick={openDraft}>계산 근거를 작업 초안에 담기</button>
-   <p className="footnote">정지 가정일과 대체 물량을 입력하면 점검 초안을 열 수 있습니다. 담당자 지정과 저장은 작업 양식에서 진행합니다.</p>
+   <button className="primary" type="button" disabled={!canDraft} onClick={openDraft}>배합·물량을 작업 초안에 담기</button>
+   <p className="footnote">정지 가정일과 대체 물량을 입력하면 점검 초안을 열 수 있습니다. 담당자 지정과 저장은 작업 양식에서 진행합니다. 공용 작업기록에는 규격과 물량만 기록됩니다.</p>
   </div>
   <p><strong>과거 B.P 외부 생산 추가 비용 {won(difference)}</strong> · {comparison.period} · {comparison.volume} m³</p>
   <p>외부 레미콘 {won(comparison.external)} / 당사 생산비 비교 기준 {won(comparison.internal)}</p>
  </section>;
 }
 
-export function PreventiveImpact({value}:{value?:ImpactCase}){
- if(!value)return null;
+export function PreventiveImpact(){
+ const {value,status}=useConfidentialImpact();
+ if(!value)return <ConfidentialImpactPlaceholder status={status}/>;
  const won=(amount:number)=>amount.toLocaleString('ko-KR')+'원';
  return <section className="card cm-panel" aria-label="생산 차질 비용 사례">
   <div className="section-title"><div><h2>{value.title}</h2><p>{value.period} · 외부 사용 {value.volume} m³</p></div></div>
@@ -102,5 +123,5 @@ export function PreventiveImpact({value}:{value?:ImpactCase}){
 }
 export default function PreventiveData({records,onStart,onRecord,onFFT,initial}:{records:Row[];onStart:(g:DataGuide)=>void;onRecord:(id:string)=>void;onFFT:()=>void;initial?:PreventiveDiagnosisData}){
  const proposals=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);const[query,setQuery]=useState('');const ops=records.filter(r=>r.type==='workorder'),done=ops.filter(r=>r.status==='완료'),confirmed=done.filter(r=>r.planning?.failureCauseStatus==='확인'&&r.planning.failureEvidence?.trim()),stops=done.filter(r=>{const p=r.planning;return p&&(workIntervalMinutes(p.downtimeStartAt||'',p.downtimeEndAt||'')??0)>0});
- return <><PriorityInspection initial={initial} records={ops} onRecord={onRecord} onStart={onStart}/><PreventiveImpact value={proposals.value?.impactCase}/><section className="card cm-panel"><div className="section-title"><div><h2>예방보전 데이터 · 수집부터 정비 효과까지</h2><p>측정 → 동일 조건 추세 → 정밀점검 → 승인·정비 → 원인 확인·재측정</p></div><button className="secondary" onClick={onFFT}>FFT 보고서 보기 ↗</button></div><div className="cm-metrics"><div>저장 보전 작업<b>{ops.length}건</b></div><div>완료 작업<b>{done.length}건</b></div><div>확정 원인·근거 입력<b>{confirmed.length}건</b></div><div>실제 정지구간 입력<b>{stops.length}건</b></div></div><p>고장 시점·잔여 수명·고장확률은 현재 자료만으로 확정하지 않습니다. 먼저 중요 설비 몇 대의 장비코드·부품·측정점을 정하고 동일 조건의 실측값과 정비 결과를 누적하세요.</p>{(proposals.loading||proposals.error||(proposals.value?.items?.length||0)>0)&&<section className="fft-limit pdm-proposals"><div className="section-title"><div><h3>품의서 자동 분류 · 진단 후보 {proposals.value?.items?.length||0}건</h3><p>{proposals.value?.notice||'품의서 구매·개선 근거를 예방진단 후보로 분류합니다.'}</p></div><button className="secondary" onClick={()=>void proposals.reload()} disabled={proposals.loading}>{proposals.loading?'조회 중…':'최신 분류 조회'}</button></div>{proposals.error&&<p role="alert" className="error-msg">분류자료 조회 실패: {proposals.error}</p>}{(proposals.value?.items||[]).map(item=><article className="cm-item pdm-proposal" key={item.id}><div className="section-title"><div><span className="tag amber">설비 연결·완료 확인 필요</span><h3>{item.title}</h3><p>{item.proposalNo} · {item.proposalDate} · {item.category}</p></div><button className="secondary" onClick={()=>onStart({id:`proposal-${item.id}`,title:`${item.target} · 후속 확인`,target:item.target,benefit:item.purpose,items:item.checklist,proof:`품의서 ${item.source.file} ${item.source.pages}쪽 근거. 설치·수리 완료와 현장 측정은 별도 확인이 필요합니다.`})}>후속 점검 초안</button></div><dl className="pdm-proposal-meta"><dt>대상</dt><dd>{item.target} · 자산코드 확인 필요</dd><dt>예방 근거</dt><dd>{item.purpose}</dd><dt>점검 후보</dt><dd>{item.checklist.join(' · ')}</dd><dt>기록 상태</dt><dd>{item.statusNote}</dd><dt>원본</dt><dd>{item.source.path} · {item.source.pages}쪽</dd></dl><p className="footnote">품의서는 구매·개선 근거입니다. 실제 결함·현재 위험도·설치/수리 완료를 뜻하지 않습니다. 초안은 기존 접수·검토·승인 절차에서 확인하세요.</p></article>)}</section>}<section className="fft-limit"><h3>데이터 준비와 다음 행동</h3><ul><li>측정값은 운전 상태·부하·단위·대역이 같은 기록끼리 비교합니다.</li><li>이상 징후는 담당자가 정밀점검 필요성을 검토하고 기존 작업계획·승인 절차로 연결합니다.</li><li>고장 원인은 추정과 확인을 구분하고, 실제 정지시간은 수리 소요시간과 별도로 기록합니다.</li><li>결과·출고·실사 재고가 부족하면 자재 수요와 투자 회수액을 추정값으로 확정하지 않습니다.</li></ul></section><label>수집 아이디어 검색<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="진동, 온도, 전류, 윤활, 누설, 정지…"/></label>{dataGuides.filter(g=>(g.title+g.target+g.benefit).includes(query)).map(g=>{const linked=ops.filter(r=>r.note.includes(`[PDM:${g.id}]`));return <article className="cm-item" key={g.id}><div className="section-title"><div><h3>{g.title}</h3><p>{g.target}</p></div><button className="secondary" onClick={()=>onStart(g)}>수집·점검 계획 작성</button></div><p><b>기대 효과:</b> {g.benefit}</p><ul>{g.items.map(i=><li key={i}>{i}</li>)}</ul><p className="footnote">{g.proof}</p><p>연결 작업 {linked.length}건 · 실행·측정값은 승인 후 완료 등록에서 기록</p>{linked.map(r=><button className="planning-task" key={r.id} onClick={()=>onRecord(r.id)}>{r.equipmentName} · {r.title} · {r.status} ↗</button>)}</article>})}<h3>타사 시스템에서 참고한 운영 방식</h3><div className="table-wrap"><table><thead><tr><th>참고</th><th>운영 방식</th><th>당사 반영·보완 범위</th></tr></thead><tbody><tr><td>Jump 샘플 보고서</td><td>월간 비교·반복 고장·미조치·자재·작업 흐름</td><td>월간 요약·우선 확인·비용 분석과 원인·정지시간 입력. 샘플 수치는 사용하지 않음.</td></tr><tr><td><a href="https://www.ibm.com/docs/en/masv-and-l/maximo-manage/cd?topic=monitoring-creating-measurement-point-records" target="_blank" rel="noreferrer">IBM Maximo</a></td><td>장비·측정점·단위·한계와 작업계획 연결</td><td>FFT 조건·측정 한계 표시, 출처 기반 점검 계획 작성. 자동 경보·자동 작업 발행은 구현한 것으로 표시하지 않음.</td></tr><tr><td><a href="https://help.getmaintainx.com/set-up-usage-based-maintenance" target="_blank" rel="noreferrer">MaintainX</a></td><td>누적 가동시간·사용량 기반 정비</td><td>가동시간·사용량 수집 항목 제안. 실제 계량 이력이 없으므로 사용량 기반 자동 일정 산출은 준비 단계.</td></tr></tbody></table></div><p className="footnote">기술 배경: <a href="https://www.energy.gov/sites/prod/files/2020/04/f74/omguide_complete_w-eo-disclaimer.pdf" target="_blank" rel="noreferrer">미국 DOE O&amp;M Best Practices</a>. 장비별 기준·측정 주기·경보 한계는 제작사·현장 검토 후 정합니다. 이 목록은 개선 제안이며 실제 측정·절감 실적이 아닙니다.</p></section></>;
+ return <><PriorityInspection initial={initial} records={ops} onRecord={onRecord} onStart={onStart}/><PreventiveImpact/><section className="card cm-panel"><div className="section-title"><div><h2>예방보전 데이터 · 수집부터 정비 효과까지</h2><p>측정 → 동일 조건 추세 → 정밀점검 → 승인·정비 → 원인 확인·재측정</p></div><button className="secondary" onClick={onFFT}>FFT 보고서 보기 ↗</button></div><div className="cm-metrics"><div>저장 보전 작업<b>{ops.length}건</b></div><div>완료 작업<b>{done.length}건</b></div><div>확정 원인·근거 입력<b>{confirmed.length}건</b></div><div>실제 정지구간 입력<b>{stops.length}건</b></div></div><p>고장 시점·잔여 수명·고장확률은 현재 자료만으로 확정하지 않습니다. 먼저 중요 설비 몇 대의 장비코드·부품·측정점을 정하고 동일 조건의 실측값과 정비 결과를 누적하세요.</p>{(proposals.loading||proposals.error||(proposals.value?.items?.length||0)>0)&&<section className="fft-limit pdm-proposals"><div className="section-title"><div><h3>품의서 자동 분류 · 진단 후보 {proposals.value?.items?.length||0}건</h3><p>{proposals.value?.notice||'품의서 구매·개선 근거를 예방진단 후보로 분류합니다.'}</p></div><button className="secondary" onClick={()=>void proposals.reload()} disabled={proposals.loading}>{proposals.loading?'조회 중…':'최신 분류 조회'}</button></div>{proposals.error&&<p role="alert" className="error-msg">분류자료 조회 실패: {proposals.error}</p>}{(proposals.value?.items||[]).map(item=><article className="cm-item pdm-proposal" key={item.id}><div className="section-title"><div><span className="tag amber">설비 연결·완료 확인 필요</span><h3>{item.title}</h3><p>{item.proposalNo} · {item.proposalDate} · {item.category}</p></div><button className="secondary" onClick={()=>onStart({id:`proposal-${item.id}`,title:`${item.target} · 후속 확인`,target:item.target,benefit:item.purpose,items:item.checklist,proof:`품의서 ${item.source.file} ${item.source.pages}쪽 근거. 설치·수리 완료와 현장 측정은 별도 확인이 필요합니다.`})}>후속 점검 초안</button></div><dl className="pdm-proposal-meta"><dt>대상</dt><dd>{item.target} · 자산코드 확인 필요</dd><dt>예방 근거</dt><dd>{item.purpose}</dd><dt>점검 후보</dt><dd>{item.checklist.join(' · ')}</dd><dt>기록 상태</dt><dd>{item.statusNote}</dd><dt>원본</dt><dd>{item.source.path} · {item.source.pages}쪽</dd></dl><p className="footnote">품의서는 구매·개선 근거입니다. 실제 결함·현재 위험도·설치/수리 완료를 뜻하지 않습니다. 초안은 기존 접수·검토·승인 절차에서 확인하세요.</p></article>)}</section>}<section className="fft-limit"><h3>데이터 준비와 다음 행동</h3><ul><li>측정값은 운전 상태·부하·단위·대역이 같은 기록끼리 비교합니다.</li><li>이상 징후는 담당자가 정밀점검 필요성을 검토하고 기존 작업계획·승인 절차로 연결합니다.</li><li>고장 원인은 추정과 확인을 구분하고, 실제 정지시간은 수리 소요시간과 별도로 기록합니다.</li><li>결과·출고·실사 재고가 부족하면 자재 수요와 투자 회수액을 추정값으로 확정하지 않습니다.</li></ul></section><label>수집 아이디어 검색<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="진동, 온도, 전류, 윤활, 누설, 정지…"/></label>{dataGuides.filter(g=>(g.title+g.target+g.benefit).includes(query)).map(g=>{const linked=ops.filter(r=>r.note.includes(`[PDM:${g.id}]`));return <article className="cm-item" key={g.id}><div className="section-title"><div><h3>{g.title}</h3><p>{g.target}</p></div><button className="secondary" onClick={()=>onStart(g)}>수집·점검 계획 작성</button></div><p><b>기대 효과:</b> {g.benefit}</p><ul>{g.items.map(i=><li key={i}>{i}</li>)}</ul><p className="footnote">{g.proof}</p><p>연결 작업 {linked.length}건 · 실행·측정값은 승인 후 완료 등록에서 기록</p>{linked.map(r=><button className="planning-task" key={r.id} onClick={()=>onRecord(r.id)}>{r.equipmentName} · {r.title} · {r.status} ↗</button>)}</article>})}<h3>타사 시스템에서 참고한 운영 방식</h3><div className="table-wrap"><table><thead><tr><th>참고</th><th>운영 방식</th><th>당사 반영·보완 범위</th></tr></thead><tbody><tr><td>Jump 샘플 보고서</td><td>월간 비교·반복 고장·미조치·자재·작업 흐름</td><td>월간 요약·우선 확인·비용 분석과 원인·정지시간 입력. 샘플 수치는 사용하지 않음.</td></tr><tr><td><a href="https://www.ibm.com/docs/en/masv-and-l/maximo-manage/cd?topic=monitoring-creating-measurement-point-records" target="_blank" rel="noreferrer">IBM Maximo</a></td><td>장비·측정점·단위·한계와 작업계획 연결</td><td>FFT 조건·측정 한계 표시, 출처 기반 점검 계획 작성. 자동 경보·자동 작업 발행은 구현한 것으로 표시하지 않음.</td></tr><tr><td><a href="https://help.getmaintainx.com/set-up-usage-based-maintenance" target="_blank" rel="noreferrer">MaintainX</a></td><td>누적 가동시간·사용량 기반 정비</td><td>가동시간·사용량 수집 항목 제안. 실제 계량 이력이 없으므로 사용량 기반 자동 일정 산출은 준비 단계.</td></tr></tbody></table></div><p className="footnote">기술 배경: <a href="https://www.energy.gov/sites/prod/files/2020/04/f74/omguide_complete_w-eo-disclaimer.pdf" target="_blank" rel="noreferrer">미국 DOE O&amp;M Best Practices</a>. 장비별 기준·측정 주기·경보 한계는 제작사·현장 검토 후 정합니다. 이 목록은 개선 제안이며 실제 측정·절감 실적이 아닙니다.</p></section></>;
 }
