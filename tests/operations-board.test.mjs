@@ -42,3 +42,16 @@ test('repair recurrence requires same equipment and verified part, with dates; w
  assert.equal(b.cm[0].waiting.saved,15);
  assert.equal(workStep(row('held',{planning:{approval:'검토요청'}})),'공장장 검토 대기');
 });
+
+test('next year keeps linked statutory work out of special checks and excludes prior overdue schedules',()=>{
+ const equipmentId='legal-asset';
+ const legal={id:'register-plan',label:'법정검사 대상',equipment:'설비 A',equipmentId,due:'2027-02-13',issues:[],activeIds:['linked'],source:'법정 검사'};
+ const records=[row('linked',{equipmentId,preventivePlanId:legal.id,dueDate:legal.due,planning:{productionImpact:true}}),
+  row('regular',{equipmentId,dueDate:'2027-02-14',priority:'긴급'}),row('current',{dueDate:now,priority:'긴급'})];
+ const next=buildOperations(records,[legal,{...legal,id:'past',due:'2026-11-01',activeIds:[]}],now,'nextYear');
+ assert.deepEqual([next.start,next.end],['2027-01-01','2027-12-31']);
+ assert.deepEqual(next.periodic.map(p=>p.id),[legal.id]);
+ assert.deepEqual(next.focus.map(x=>x.record.id),['regular']);
+ assert.deepEqual(next.dueOrders.map(x=>x.id),['regular']);
+ assert.ok(!buildOperations(records,[legal],now,'month').focus.some(x=>x.record.id==='linked'));
+});

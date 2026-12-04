@@ -3,16 +3,16 @@ import {cmResult} from './cm-improvement.ts';
 import {waitingBaseline,waitingResult} from './bottleneck-review.ts';
 import type {WorkPlan} from './maintenance';
 
-export type Horizon='week'|'month'|'year';
+export type Horizon='week'|'month'|'year'|'nextYear';
 export type OpsRecord={id:string;type:string;equipmentId:string;equipmentName:string;title:string;status:string;priority:string;assignee:string;date:string;dueDate:string;note:string;sourceInspectionId?:string;preventivePlanId?:string;items:{result:string}[];planning?:WorkPlan};
-export type OpsPlan={id:string;label:string;equipment:string;due:string;issues:string[];activeIds:string[];source:'예방정비'|'법정 검사';interval?:number|null;unit?:'days'|'months';baseline?:string};
+export type OpsPlan={id:string;label:string;equipment:string;equipmentId?:string;due:string;issues:string[];activeIds:string[];source:'예방정비'|'법정 검사';interval?:number|null;unit?:'days'|'months';baseline?:string};
 const dayMs=86400000;
 const fmt=(d:Date)=>d.toISOString().slice(0,10);
 const day=(s:string)=>new Date(s+'T00:00:00Z');
 export function dateRange(today:string,range:Horizon){
  if(!validForecastDate(today))throw new Error('기준일 확인 필요');
  const d=day(today),y=d.getUTCFullYear(),m=d.getUTCMonth();
- if(range==='year')return [`${y}-01-01`,`${y}-12-31`] as const;
+ if(range==='year'||range==='nextYear'){const year=range==='nextYear'?y+1:y;return [`${year}-01-01`,`${year}-12-31`] as const;}
  if(range==='month')return [fmt(new Date(Date.UTC(y,m,1))),fmt(new Date(Date.UTC(y,m+1,0)))] as const;
  const start=d.valueOf()-((d.getUTCDay()+6)%7)*dayMs;
  return [fmt(new Date(start)),fmt(new Date(start+6*dayMs))] as const;
@@ -49,7 +49,16 @@ export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string
    repairCounts.set(key,(repairCounts.get(key)||0)+1);
   }
  }
+ const legalPlans=plans.filter(plan=>plan.source==='법정 검사');
+ const isStatutoryWork=(record:OpsRecord)=>legalPlans.some(plan=>
+  plan.activeIds.includes(record.id)||
+  (record.preventivePlanId===plan.id&&(!plan.equipmentId||record.equipmentId===plan.equipmentId))||
+  (!record.preventivePlanId&&!!plan.equipmentId&&record.equipmentId===plan.equipmentId&&validForecastDate(plan.due)&&
+   (record.dueDate===plan.due||record.planning?.plannedDate===plan.due)&&
+   [plan.label,record.equipmentName].some(title=>title===record.title)));
  const focus=open.flatMap(record=>{
+  if(isStatutoryWork(record))return [];
+  if(range==='nextYear'&&!inRange(record.dueDate)&&!inRange(record.planning?.plannedDate||''))return [];
   const reasons:string[]=[];
   if(record.priority==='긴급')reasons.push('등록 우선순위: 긴급');
   if(validForecastDate(record.dueDate)&&record.dueDate<today)reasons.push('작업 기한 경과');
@@ -62,11 +71,11 @@ export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string
   return reasons.length?[{record,reasons,rank:record.priority==='긴급'?0:reasons.includes('체크리스트 불량 기록')?1:reasons.includes('작업 기한 경과')?2:3}]:[];
  }).sort((a,b)=>a.rank-b.rank||(a.record.dueDate||'9999').localeCompare(b.record.dueDate||'9999')||a.record.id.localeCompare(b.record.id));
  const linked=new Set(records.filter(r=>r.type==='workorder').map(r=>r.sourceInspectionId).filter(Boolean));
- const unlinked=records.filter(r=>r.type==='inspection'&&r.items.some(i=>i.result==='불량')&&!linked.has(r.id));
+ const unlinked=records.filter(r=>r.type==='inspection'&&r.items.some(i=>i.result==='불량')&&!linked.has(r.id)&&(range!=='nextYear'||inRange(r.date)));
  const periodic=plans.filter(p=>!p.issues.length&&validForecastDate(p.due))
-   .filter(p=>p.due<today||inRange(p.due)).sort((a,b)=>a.due.localeCompare(b.due)||a.id.localeCompare(b.id));
+   .filter(p=>(range!=='nextYear'&&p.due<today)||inRange(p.due)).sort((a,b)=>a.due.localeCompare(b.due)||a.id.localeCompare(b.id));
  const missing=plans.filter(p=>p.issues.length||!validForecastDate(p.due));
- const dueOrders=open.filter(r=>inRange(r.dueDate)||inRange(r.planning?.plannedDate||''));
+ const dueOrders=open.filter(r=>!isStatutoryWork(r)&&(inRange(r.dueDate)||inRange(r.planning?.plannedDate||'')));
  const inPeriod=dated.filter(r=>inRange(r.planning!.actualEndAt.slice(0,10)));
  const recheck=dated.filter(r=>{
    const p=r.planning!;

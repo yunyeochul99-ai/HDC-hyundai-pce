@@ -156,7 +156,7 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
  const currentDate=today();
  const overviewPlans:OpsPlan[]=tab==='overview'?[
   ...buildForecast(managedPlans.filter(p=>usablePreventivePlan(p)&&!retiredEquipment.has(p.equipment)),ops,currentDate,new Set(d.equipment.map(e=>e.id))).map(x=>({id:x.plan.id,label:x.plan.title,equipment:x.plan.equipmentName,due:x.due,issues:x.issues,activeIds:x.active.map(r=>r.id),source:'예방정비' as const,interval:x.settings.interval,unit:x.settings.unit,baseline:x.baseline})),
-  ...managedPlans.filter(p=>/^법정\s*검사$/.test(p.method)&&p.catalogState!=='archived'&&!retiredEquipment.has(p.equipment)).map(p=>({id:p.id,label:p.title,equipment:p.equipmentName,due:readStatutoryDetails(p.evidence).nextDate,issues:usablePreventivePlan(p)?[]:['검사 기준 승인 필요'],activeIds:active.filter(r=>r.preventivePlanId===p.id&&r.equipmentId===p.equipment).map(r=>r.id),source:'법정 검사' as const})),
+  ...managedPlans.filter(p=>/^법정\s*검사$/.test(p.method)&&p.catalogState!=='archived'&&!retiredEquipment.has(p.equipment)).map(p=>({id:p.id,label:p.title,equipment:p.equipmentName,equipmentId:p.equipment,due:readStatutoryDetails(p.evidence).nextDate,issues:usablePreventivePlan(p)?[]:['검사 기준 승인 필요'],activeIds:active.filter(r=>r.preventivePlanId===p.id&&r.equipmentId===p.equipment).map(r=>r.id),source:'법정 검사' as const})),
  ]:[];
  const match=(x:unknown)=>matchesEquipmentSearch(JSON.stringify(x)??'',search);
  const costYears=d.costSummary.series.filter((x:D)=>year==='all'||String(x.year)===year),costTotal=costYears.reduce((a:number,b:D)=>a+b.amount,0),costCount=costYears.reduce((a:number,b:D)=>a+b.count,0);
