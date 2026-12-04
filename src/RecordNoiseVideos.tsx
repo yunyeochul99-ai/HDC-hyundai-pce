@@ -1,0 +1,94 @@
+import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {readableError,supabase} from './backend';
+
+const bucket='hdc-v2-noise-videos';
+const maxSize=20*1024*1024;
+const formats:Record<string,{extension:string;mime:string}>={
+ mp4:{extension:'mp4',mime:'video/mp4'},
+ mov:{extension:'mov',mime:'video/quicktime'},
+ webm:{extension:'webm',mime:'video/webm'},
+};
+type Video={object_path:string;location:string;operating_state:string;stage:'before'|'after';recorded_at:string};
+
+function Playback({video}:{video:Video}){
+ const [url,setUrl]=useState('');
+ const [error,setError]=useState('');
+ const [busy,setBusy]=useState(false);
+ async function play(){
+  setBusy(true);setError('');
+  try{
+   const result=await supabase.storage.from(bucket).createSignedUrl(video.object_path,600);
+   if(result.error||!result.data?.signedUrl)throw Error(readableError(result.error));
+   setUrl(result.data.signedUrl);
+  }catch(e){setError(e instanceof Error?e.message:'영상을 열 수 없습니다.');}
+  finally{setBusy(false);}
+ }
+ return <article>
+  <p><b>{video.stage==='after'?'보수 후':'보수 전'}</b> · {video.location} · {video.operating_state}</p>
+  {url?<video src={url} controls playsInline preload="metadata" style={{width:'100%',maxHeight:360}} onError={()=>{setUrl('');setError('영상을 재생할 수 없습니다. 다시 열거나 브라우저에서 지원하는 형식을 확인하세요.');}}/>:
+   <button type="button" className="secondary" disabled={busy} onClick={()=>void play()}>{busy?'영상을 여는 중…':'소음 영상 재생'}</button>}
+  {error&&<p role="alert">{error}</p>}
+ </article>;
+}
+
+export default function RecordNoiseVideos({recordId,canAdd=false,disabled=false}:{recordId?:string;canAdd?:boolean;disabled?:boolean}){
+ const [videos,setVideos]=useState<Video[]>([]);
+ const [file,setFile]=useState<File|null>(null);
+ const [location,setLocation]=useState('');
+ const [operatingState,setOperatingState]=useState('');
+ const [stage,setStage]=useState('before');
+ const [error,setError]=useState('');
+ const [status,setStatus]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(!!recordId);
+ const input=useRef<HTMLInputElement>(null);
+ const lock=useRef(false);
+ async function read(){
+  const result=await supabase.rpc('hdc_v2_noise_videos',{p_record_id:recordId});
+  if(result.error)throw Error(readableError(result.error));
+  return (result.data||[]) as Video[];
+ }
+ useEffect(()=>{
+  if(!recordId)return;
+  let active=true;
+  void read().then(data=>{if(active)setVideos(data);}).catch(e=>{if(active)setError(e.message);})
+   .finally(()=>{if(active)setLoading(false);});
+  return ()=>{active=false;};
+ },[recordId]);
+ async function upload(event:FormEvent){
+  event.preventDefault();event.stopPropagation();
+  if(!recordId||lock.current||!file||!location.trim()||!operatingState.trim())return;
+  const format=formats[file.name.split('.').pop()?.toLowerCase()||''];
+  if(!format||!file.size||file.size>maxSize){setError('MP4·MOV·WebM 영상 파일을 20MB 이하로 선택하세요.');return;}
+  lock.current=true;setBusy(true);setError('');setStatus('');
+  try{
+   const result=await supabase.storage.from(bucket).upload(recordId+'/'+crypto.randomUUID()+'.'+format.extension,file,{
+    contentType:format.mime,cacheControl:'0',
+    metadata:{location:location.trim(),operatingState:operatingState.trim(),stage},
+   });
+   if(result.error)throw Error(readableError(result.error));
+   setStatus('영상을 저장했습니다.');
+   setFile(null);setLocation('');setOperatingState('');
+   if(input.current)input.current.value='';
+   setVideos(await read());
+  }catch(e){setError(e instanceof Error?e.message:'영상 저장 결과를 확인할 수 없습니다.');}
+  finally{lock.current=false;setBusy(false);}
+ }
+ return <section className="card record-photos" aria-label="이상 소음 영상">
+  <h3>이상 소음 영상</h3>
+  {!recordId&&<p>작업 기록을 먼저 서버에 저장한 뒤 영상을 추가할 수 있습니다.</p>}
+  {loading&&<p>영상을 불러오는 중…</p>}
+  {recordId&&!loading&&!videos.length&&!error&&<p>등록된 영상이 없습니다.</p>}
+  {videos.map(video=><Playback key={video.object_path} video={video}/>)}
+  {recordId&&canAdd&&<fieldset disabled={disabled||busy||loading}>
+   <legend>이상 소음 영상 추가</legend>
+   <label>보수 단계<select value={stage} onChange={e=>setStage(e.target.value)}><option value="before">보수 전</option><option value="after">보수 후</option></select></label>
+   <label>발생 위치<input value={location} maxLength={120} placeholder="예: 시멘트 엘리베이터 상부 구동부" onChange={e=>setLocation(e.target.value)}/></label>
+   <label>운전 상태<input value={operatingState} maxLength={240} placeholder="예: 무부하 기동 직후" onChange={e=>setOperatingState(e.target.value)}/></label>
+   <label>영상 파일<input ref={input} type="file" accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" onChange={e=>setFile(e.currentTarget.files?.[0]||null)}/></label>
+   <p className="footnote">MP4 · MOV · WebM / 최대 20MB. 재생 호환성을 위해 MP4를 권장합니다.</p>
+   <button type="button" className="secondary" disabled={!file||!location.trim()||!operatingState.trim()} onClick={e=>void upload(e)}>{busy?'영상 저장 중…':'영상 저장'}</button>
+  </fieldset>}
+  {status&&<p role="status">{status}</p>}{error&&<p className="error-msg" role="alert">{error}</p>}
+ </section>;
+}
