@@ -1,9 +1,10 @@
+import {getAssigneePreferences,type AssigneePreferences} from './InspectionAssigneeSettings';
 import WorkflowTrail from './WorkflowTrail';
 import {linkedFlowIds,type FlowEvent} from './workflow';
 import WorkArchivePanel from './WorkArchivePanel';
 import RequestEditor from './RequestEditor';
 import RequestAssignee from './RequestAssignee';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {Catalog,CatalogChecklist} from './catalog';
 import {assignInspectionSlots,inspectionCycles} from './inspection-templates';
 import {createInspectionRequest,equipmentAction,type InspectionHubState,type InspectionRequest} from './inspection-hub';
@@ -17,9 +18,17 @@ import type {FormApprovalState} from './checklist-approval';
 import './inspection-hub.css';
 type Props={workflow:FlowEvent[];catalog:Catalog;templates:CatalogChecklist[];state:InspectionHubState;approval:FormApprovalState;userId:string;isAdmin:boolean;search:string;onSearchChange:(value:string)=>void;onRefresh:()=>Promise<void>;onStart:(template:CatalogChecklist,request?:InspectionRequest)=>void;onStartPreventive:(task:PreventiveTask,date:string)=>void;onViewPreventive:(id:string)=>void;onAddForm:()=>void;history:React.ReactNode};
 export default function InspectionHub(p:Props){
- const [view,setView]=useState('오늘 예방점검'),[cycle,setCycle]=useState('일일'),[equipment,setEquipment]=useState(''),[assignee,setAssignee]=useState(''),[symptom,setSymptom]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+ const [view,setView]=useState('오늘 예방점검'),[cycle,setCycle]=useState('일일'),[equipment,setEquipment]=useState(''),[selectedAssignee,setAssignee]=useState<string|null>(null),[symptom,setSymptom]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const [slot,setSlot]=useState('');
  const [deleteRequest,setDeleteRequest]=useState<{id:string;title:string;equipmentName:string;version:number}|null>(null);
+ const [assigneePreferences,setAssigneePreferences]=useState<AssigneePreferences|null>(null);
+ useEffect(()=>{
+  let active=true;
+  void getAssigneePreferences().then(value=>{if(active)setAssigneePreferences(value);}).catch(()=>{if(active)setAssigneePreferences(null);});
+  return ()=>{active=false;};
+ },[p.userId]);
+ const preferred=assigneePreferences?.overrides[p.userId]||assigneePreferences?.defaultId;
+ const assignee=selectedAssignee??(p.state.members.some(member=>member.id===preferred)?preferred||'':'');
  const filter=p.search,setFilter=p.onSearchChange;
  const requestId=useRef('REQ-'+crypto.randomUUID()),lock=useRef(false);
  const [asset,setAsset]=useState<{id:string;action:string;name:string;model:string;category:string;date:string;reason:string;version:number}|null>(null);
