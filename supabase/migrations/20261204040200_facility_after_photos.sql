@@ -11,6 +11,10 @@ begin
  perform pg_advisory_xact_lock(hashtextextended(p_record,0));
  select * into v_row from public.hdc_v2_records where id=p_record for update;
  if not found or not hdc_v2_private.can_record_safety(p_record) then raise insufficient_privilege; end if;
+ perform 1 from public.hdc_v2_work_plans w where w.record_id=p_record and w.planning->>'approval'='승인' for share;
+ if not found then
+   raise exception using errcode='42501',message='공장장 승인 후 보수 후 사진을 등록할 수 있습니다.';
+ end if;
  if v_row.version is distinct from p_version then
    raise sqlstate 'PT409' using message='업무 기록이 변경됐습니다. 상세를 다시 열어 주세요.';
  end if;
