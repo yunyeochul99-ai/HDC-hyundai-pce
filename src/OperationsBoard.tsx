@@ -60,22 +60,22 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
   </ol></details>
   {afterActions}
   <section className="card ob-executive" aria-label="회장 보고 요약">
-   <div className="ob-head"><div><h2>경영 요약</h2>
+   <div className="ob-head"><div><h2>경영성과 및 운영 리스크</h2>
     <p className="ob-period">{board.start} ~ {board.end}</p></div>
    </div>
    <div className="ob-cards">
     <CostEvidence records={records} start={board.start} end={board.end} today={today} isOwner={isOwner} onRecord={onRecord}/>
-    {changes.length>0&&<article className="ob-metric realized"><small>작업시간 변화</small><strong>{positive>0?positive+'건 단축':changes.length+'건 증가'}</strong>{positive>0&&changes.length>positive&&<p>{changes.length-positive}건은 증가</p>}</article>}
-    {waitChanges.length>0&&<article className="ob-metric realized"><small>대기시간 변화</small><strong>{waitChanges.length}건 비교</strong><p>{waitChanges.slice(0,2).map(x=>timeChange(x.waiting!.saved)).join(' · ')}{waitChanges.length>2?' 외':''}</p></article>}
-    <article className="ob-metric risk"><small>생산 차질 · 예상 손실</small><strong>실적과 별도</strong><p>대체 생산 단가와 물량으로 추정합니다.</p><a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>손실 시나리오 ↗</a></article>
+    {changes.length>0&&<article className="ob-metric realized"><small>작업시간 개선 추이</small><strong>{positive>0?positive+'건 단축':changes.length+'건 증가'}</strong>{positive>0&&changes.length>positive&&<p>{changes.length-positive}건은 증가</p>}</article>}
+    {waitChanges.length>0&&<article className="ob-metric realized"><small>대기시간 전후 비교</small><strong>{waitChanges.length}건 비교</strong><p>{waitChanges.slice(0,2).map(x=>timeChange(x.waiting!.saved)).join(' · ')}{waitChanges.length>2?' 외':''}</p></article>}
+    <article className="ob-metric risk"><small>생산 차질에 따른 손실 전망</small><strong>일별 손실 추정</strong><p>대체 생산 물량과 단가 차이로 일별 추가 비용을 산정합니다.</p><a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>손실 산정 근거 보기 ↗</a></article>
    </div>
-   <div className="ob-bottleneck"><h3>병목 후보</h3>{largestWait?
+   <div className="ob-bottleneck"><h3>병목 검토 대상</h3>{largestWait?
     task(largestWait.record,<strong>대기 {num(largestWait.metric.minutes)}분 · {workStep(largestWait.record)}</strong>)
     :<p>대기시간이 기록된 미완료 작업이 없습니다.</p>}
    </div>
    <details className="ob-disclosure"><summary>작업·대기시간 근거</summary>
     {!changes.length&&!waitChanges.length&&<p>이 기간에 표시할 전후 실측 변화가 없습니다.</p>}
-    <p>같은 작업의 개선 전후 실측값을 비교합니다. 대기시간을 전체 작업시간에 더하지 않습니다. 병목 후보는 대기시간이 기록된 미완료 건만 비교합니다.</p>
+    <p>같은 작업의 개선 전후 실측값을 비교합니다. 대기시간을 전체 작업시간에 더하지 않습니다. 병목 검토 대상는 대기시간이 기록된 미완료 건만 비교합니다.</p>
     {changes.length>0&&<div className="ob-evidence"><h3>작업시간</h3>{changes.slice(0,3).map(x=>task(x.record,<b>{num(x.metric.before)} → {num(x.metric.after)}분 · {timeChange(x.metric.saved)}</b>))}</div>}
     {waitChanges.length>0&&<div className="ob-evidence"><h3>대기시간</h3>{waitChanges.slice(0,3).map(x=>task(x.record,<b>{num(x.waiting!.before)} → {num(x.waiting!.after)}분 · {timeChange(x.waiting!.saved)}</b>))}</div>}
     <button className="text-btn" type="button" onClick={()=>onGo('cm')}>개량보전 전후 비교 ↗</button>
