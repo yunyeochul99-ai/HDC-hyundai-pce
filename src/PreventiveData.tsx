@@ -55,7 +55,7 @@ function useConfidentialImpact(){
  return {value,status};
 }
 function ConfidentialImpactPlaceholder({status}:{status:string}){
- return <section className="card cm-panel" aria-label="대외비 비용"><h2>설비 정지 손해 <span className="tag red">대외비</span></h2>
+ return <section className="card cm-panel" aria-label="대외비 비용"><h2>설비 정지 손해 <span className="tag red confidential-cost-label">대외비</span></h2>
  <p>{status==='loading'?'열람 권한 확인 중…':status==='error'?'비용 자료를 확인할 수 없습니다.':'•••• · 대외비 금액 가림'}</p></section>;
 }
 export function CostImpactSummary({initial,onEvidence,onDraft}:{initial?:PreventiveDiagnosisData;onEvidence:()=>void;onDraft:(guide:DataGuide,note:string)=>void}){
@@ -91,7 +91,7 @@ export function CostImpactSummary({initial,onEvidence,onDraft}:{initial?:Prevent
   ].join('\n'));
  }
  return <section className="card cm-panel" aria-label="설비 정지 손해">
-  <div className="section-title"><div><h2>설비 정지 손해 <span className="tag red">대외비</span></h2><p>시멘트 엘리베이터 정지 시 외부 레미콘 대체 비용을 배합별로 합산합니다.</p></div><button className="secondary" type="button" onClick={onEvidence}>비용 사례 및 점검 보기</button></div>
+  <div className="section-title"><div><h2>설비 정지 손해 <span className="tag red confidential-cost-label">대외비</span></h2><p>시멘트 엘리베이터 정지 시 외부 레미콘 대체 비용을 배합별로 합산합니다.</p></div><button className="secondary" type="button" onClick={onEvidence}>비용 사례 및 점검 보기</button></div>
   <div className="fft-limit">
    <span className="tag amber">일별 추가 비용 추정</span>
    <h3 style={{fontSize:'clamp(1.55rem,4vw,2.5rem)',color:'#9f1239',margin:'8px 0'}} aria-live="polite">{!entered.length?'규격별 물량 입력':valid&&Number.isFinite(total)?`약 ${won(total)}/일`:'입력값 확인 필요'}</h3>
@@ -115,7 +115,7 @@ export function PreventiveImpact(){
  if(!value)return <ConfidentialImpactPlaceholder status={status}/>;
  const won=(amount:number)=>amount.toLocaleString('ko-KR')+'원';
  return <section className="card cm-panel" aria-label="생산 차질 비용 사례">
-  <div className="section-title"><div><h2>{value.title} <span className="tag red">대외비</span></h2><p>{value.period} · 외부 사용 {value.volume} m³</p></div></div>
+  <div className="section-title"><div><h2>{value.title} <span className="tag red confidential-cost-label">대외비</span></h2><p>{value.period} · 외부 사용 {value.volume} m³</p></div></div>
   <div className="cm-metrics"><div>외부 레미콘 금액<b>{won(value.external)}</b></div><div>당사 생산비 비교 기준<b>{won(value.internal)}</b></div><div>외부 사용 추가 비용<b>{won(value.external-value.internal)}</b></div></div>
   <p>{value.history}</p><p><strong>예방정비 적용</strong> · {value.prevention}</p>
   <details><summary>비교 근거 및 확인 사항</summary><p>{value.source}</p><p>{value.note}</p></details>
