@@ -30,6 +30,7 @@ const migration=async name=>db.exec(await readFile(new URL('../supabase/migratio
 await migration('20261203090000_assigned_safety_recording');
 await db.exec(`insert into hdc_v2_private.safety_recorders values ('${actor}','Assigned operator');`);
 await migration('20261204040200_facility_after_photos');
+await migration('20261204041400_owner_after_photo_shortcut');
 const signIn=async id=>db.exec(`reset role; select set_config('request.jwt.claim.sub','${id}',false); set role authenticated;`);
 const item=(id=photo)=>({id,part:'motor',caption:'after'});
 const append=async(photos=[item()],version=3)=>(await db.query('select public.hdc_v2_facility_append_after_photos($1,$2,$3) as body',['work',version,JSON.stringify(photos)])).rows[0].body;
@@ -47,6 +48,8 @@ await db.exec(`reset role; update public.hdc_v2_work_plans set planning=jsonb_se
 await signIn(actor);await assert.rejects(append(),{code:'42501'});
 await db.exec(`reset role; update public.hdc_v2_work_plans set planning=jsonb_set(planning,'{approval}','"승인"');`);
 await signIn(actor);
+await signIn(owner);await assert.rejects(append([item(photo)]),{code:'42501'});
+await signIn(actor);
 const saved=await append();
 assert.deepEqual(saved.photoIds,[old,photo]);
 assert.deepEqual(saved.photoDetails,{...original.photoDetails,[photo]:{stage:'after',part:'motor',caption:'after'}});
@@ -61,5 +64,18 @@ await db.exec(`insert into public.hdc_v2_work_archives values ('work',true)`);
 await signIn(actor);await assert.rejects(append([item(extra)],4),{code:'42501'});
 await db.exec(`reset role; delete from public.hdc_v2_work_archives; update public.hdc_v2_records set body=jsonb_set(body,'{status}','"완료"') where id='work'`);
 await signIn(actor);await assert.rejects(append([item(extra)],4),{code:'42501'});
+await signIn(owner);await assert.rejects(append([item()],4),{code:'42501'}); // completed
+await db.exec(`reset role; update public.hdc_v2_records set body=jsonb_set(body,'{status}','"진행"') where id='work'`);
+await db.query('insert into public.hdc_v2_photos values ($1,$2)',[user(8),owner]);
+await db.exec("insert into public.hdc_v2_work_archives values ('work',true)");
+await signIn(owner);await assert.rejects(append([item(user(8))],4),{code:'42501'});
+await db.exec("reset role; delete from public.hdc_v2_work_archives");
+await signIn(owner);
+const ownerSaved=await append([item(user(8))],4);
+assert.deepEqual(ownerSaved.photoIds,[old,photo,user(8)]);
+assert.equal(ownerSaved.photoDetails[user(8)].stage,'after');
+assert.equal(ownerSaved.status,'진행');
+await db.exec('reset role');
+assert.equal((await db.query("select count(*)::int as count from hdc_v2_private.safety_record_entries where actor_id=$1 and actor_name='공장장'",[owner])).rows[0].count,1);
 await db.close();
 console.log('Facilities photo append: permissions, failed batch rollback, version, audit, approval and existing record preservation verified.');
