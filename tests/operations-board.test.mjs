@@ -55,3 +55,15 @@ test('next year keeps linked statutory work out of special checks and excludes p
  assert.deepEqual(next.dueOrders.map(x=>x.id),['regular']);
  assert.ok(!buildOperations(records,[legal],now,'month').focus.some(x=>x.record.id==='linked'));
 });
+
+test('production warnings distinguish observed conditions from urgent repairs and administrative priority',()=>{
+ const b=buildOperations([
+  row('observed',{planning:{category:'상태기반'}}),
+  row('defect',{items:[{result:'불량'}]}),
+  row('overdue',{dueDate:'2026-11-28'}),
+  row('priority-only',{priority:'긴급'}),
+  row('repair',{priority:'긴급',planning:{category:'고장수리'},items:[{result:'불량'}]}),
+ ],[],now,'week');
+ assert.deepEqual(b.earlyWarnings.map(x=>x.record.id),['defect','observed']);
+ assert.deepEqual(b.emergencyRepairs.map(x=>x.id),['repair']);
+});

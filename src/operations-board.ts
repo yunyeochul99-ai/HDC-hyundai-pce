@@ -70,6 +70,12 @@ export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string
   if(record.equipmentId&&record.planning?.failurePart?.trim()&&(repairCounts.get(record.equipmentId+'\u0000'+record.planning.failurePart.trim())||0)>=2)reasons.push('동일 설비·부품 확인 고장 90일 내 2건 이상');
   return reasons.length?[{record,reasons,rank:record.priority==='긴급'?0:reasons.includes('체크리스트 불량 기록')?1:reasons.includes('작업 기한 경과')?2:3}]:[];
  }).sort((a,b)=>a.rank-b.rank||(a.record.dueDate||'9999').localeCompare(b.record.dueDate||'9999')||a.record.id.localeCompare(b.record.id));
+ const isReactiveRepair=(r:OpsRecord)=>r.planning?.category==='고장수리'||r.planning?.category==='긴급사후보전';
+ const earlyWarnings=focus.filter(({record,reasons})=>!isReactiveRepair(record)&&reasons.some(reason=>
+  reason==='상태 확인 작업'||reason==='체크리스트 불량 기록'||reason==='동일 설비·부품 확인 고장 90일 내 2건 이상'));
+ const emergencyRepairs=open.filter(r=>!isStatutoryWork(r)&&isReactiveRepair(r)&&
+  (r.priority==='긴급'||r.planning?.category==='긴급사후보전')&&inRange(r.date))
+  .sort((a,b)=>b.date.localeCompare(a.date));
  const linked=new Set(records.filter(r=>r.type==='workorder').map(r=>r.sourceInspectionId).filter(Boolean));
  const unlinked=records.filter(r=>r.type==='inspection'&&r.items.some(i=>i.result==='불량')&&!linked.has(r.id)&&(range!=='nextYear'||inRange(r.date)));
  const periodic=plans.filter(p=>!p.issues.length&&validForecastDate(p.due))
@@ -86,5 +92,5 @@ export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string
  const undated=completed.filter(r=>!dated.some(d=>d.id===r.id));
  const cm=inPeriod.flatMap(record=>{const metric=cmResult(record);return metric?[{record,metric,waiting:waitingResult(record)}]:[];});
  const waiting=open.flatMap(record=>{const metric=waitingBaseline(record);return metric?[{record,metric}]:[];}).sort((a,b)=>b.metric.minutes-a.metric.minutes);
- return {start,end,open,focus,unlinked,periodic,missing,inPeriod,recheck,undated,cm,waiting,dueOrders,workIds};
+ return {start,end,open,focus,earlyWarnings,emergencyRepairs,unlinked,periodic,missing,inPeriod,recheck,undated,cm,waiting,dueOrders,workIds};
 }
