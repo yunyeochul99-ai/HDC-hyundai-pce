@@ -34,6 +34,32 @@ export function workStep(r:OpsRecord){
  if(p?.approval==='승인')return '승인된 작업의 현장 확인';
  return '시설팀 접수·계획 확인';
 }
+export function maintenanceMethodLabel(method:string,category:string,statutory:boolean){
+ const codes=['TBM','CBM','DM','IR'].filter(code=>new RegExp('\\b'+code+'\\b','i').test(method));
+ if(statutory)return ['법정검사',...codes].join(' · ');
+ if(codes.length)return codes.join(' · ');
+ if(category==='상태기반')return 'CBM';
+ if(category==='예방보전')return '방식 확인 필요';
+ return category||'미지정';
+}
+
+export function matchesStatutoryPlan(record:OpsRecord,plan:OpsPlan){
+ return plan.source==='법정 검사'&&(
+  plan.activeIds.includes(record.id)||
+  (record.preventivePlanId===plan.id&&(!plan.equipmentId||record.equipmentId===plan.equipmentId))||
+  (!record.preventivePlanId&&!!plan.equipmentId&&record.equipmentId===plan.equipmentId&&validForecastDate(plan.due)&&
+   (record.dueDate===plan.due||record.planning?.plannedDate===plan.due)&&
+   [plan.label,record.equipmentName].some(title=>title===record.title)));
+}
+
+export function upcomingStatutoryPlans(plans:OpsPlan[],records:OpsRecord[],today:string){
+ const cutoff=fmt(new Date(day(today).valueOf()+30*dayMs));
+ return plans.filter(plan=>plan.source==='법정 검사'&&!plan.issues.length&&validForecastDate(plan.due)&&plan.due<=cutoff&&
+  !records.some(record=>matchesStatutoryPlan(record,plan)&&
+   (record.status!=='완료'||record.dueDate===plan.due||record.planning?.plannedDate===plan.due)))
+  .sort((a,b)=>a.due.localeCompare(b.due));
+}
+
 export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string,range:Horizon){
  const [start,end]=dateRange(today,range),inRange=(s:string)=>validForecastDate(s)&&s>=start&&s<=end;
  const open=records.filter(r=>r.type==='workorder'&&allowedStatus.has(r.status));
@@ -49,13 +75,7 @@ export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string
    repairCounts.set(key,(repairCounts.get(key)||0)+1);
   }
  }
- const legalPlans=plans.filter(plan=>plan.source==='법정 검사');
- const isStatutoryWork=(record:OpsRecord)=>legalPlans.some(plan=>
-  plan.activeIds.includes(record.id)||
-  (record.preventivePlanId===plan.id&&(!plan.equipmentId||record.equipmentId===plan.equipmentId))||
-  (!record.preventivePlanId&&!!plan.equipmentId&&record.equipmentId===plan.equipmentId&&validForecastDate(plan.due)&&
-   (record.dueDate===plan.due||record.planning?.plannedDate===plan.due)&&
-   [plan.label,record.equipmentName].some(title=>title===record.title)));
+ const isStatutoryWork=(record:OpsRecord)=>plans.some(plan=>matchesStatutoryPlan(record,plan));
  const focus=open.flatMap(record=>{
   if(isStatutoryWork(record))return [];
   if(range==='nextYear'&&!inRange(record.dueDate)&&!inRange(record.planning?.plannedDate||''))return [];

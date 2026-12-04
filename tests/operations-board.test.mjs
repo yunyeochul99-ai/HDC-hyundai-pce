@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildOperations, dateRange, intervalLabel, workStep } from '../src/operations-board.ts';
+import { buildOperations, dateRange, intervalLabel, workStep, matchesStatutoryPlan, upcomingStatutoryPlans, maintenanceMethodLabel } from '../src/operations-board.ts';
 const now='2026-12-03';
 const row=(id,fields={})=>({id,type:'workorder',equipmentId:'E-1',equipmentName:'설비 A',title:id,
  status:'접수',priority:'보통',assignee:'담당',date:now,dueDate:'',note:'',items:[],...fields});
@@ -66,4 +66,23 @@ test('production warnings distinguish observed conditions from urgent repairs an
  ],[],now,'week');
  assert.deepEqual(b.earlyWarnings.map(x=>x.record.id),['defect','observed']);
  assert.deepEqual(b.emergencyRepairs.map(x=>x.id),['repair']);
+});
+
+
+test('statutory tab uses the linked plan and automatically lists upcoming unregistered inspections',()=>{
+ const plan=(id,due)=>({id,label:id,equipment:'설비 A',equipmentId:'E-1',due,issues:[],activeIds:[],source:'법정 검사'});
+ const linked=plan('linked','2026-12-07');
+ const attached=row('record',{preventivePlanId:'linked',dueDate:'2026-12-07'});
+ assert.equal(matchesStatutoryPlan(attached,linked),true);
+ assert.equal(matchesStatutoryPlan({...attached,equipmentId:'E-2'},linked),false);
+ const next=plan('next','2027-01-02');
+ assert.deepEqual(upcomingStatutoryPlans([linked,next,plan('future','2027-01-03')],[attached],now),[next]);
+ assert.deepEqual(upcomingStatutoryPlans([linked],[{...attached,status:'완료'}],now),[]);
+});
+test('method labels preserve source codes without assuming a generic preventive plan is time based',()=>{
+ assert.equal(maintenanceMethodLabel('TBM→CBM 병행','예방보전',false),'TBM · CBM');
+ assert.equal(maintenanceMethodLabel('DM / IR','예방보전',false),'DM · IR');
+ assert.equal(maintenanceMethodLabel('법정검사','예방보전',true),'법정검사');
+ assert.equal(maintenanceMethodLabel('','예방보전',false),'방식 확인 필요');
+ assert.equal(maintenanceMethodLabel('','상태기반',false),'CBM');
 });
