@@ -8,6 +8,16 @@ const formats:Record<string,{extension:string;mime:string}>={
  mov:{extension:'mov',mime:'video/quicktime'},
  webm:{extension:'webm',mime:'video/webm'},
 };
+async function videoAttachmentId(file:File,stage:string){
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ const payload=new Uint8Array(bytes.length+1);
+ payload.set(bytes);
+ payload[bytes.length]=stage==='after'?1:0;
+ const digest=await crypto.subtle.digest('SHA-256',payload);
+ const hex=Array.from(new Uint8Array(digest).slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
+ return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
 type Video={object_path:string;location:string;operating_state:string;stage:'before'|'after';recorded_at:string};
 
 function Playback({video,index,recent,disabled,onDelete}:{video:Video;index:number;recent:boolean;disabled:boolean;onDelete?:()=>Promise<void>}){
@@ -92,11 +102,26 @@ export default function RecordNoiseVideos({recordId,canAdd=false,disabled=false}
   if(!format||!file.size||file.size>maxSize){setError('MP4·MOV·WebM 영상 파일을 20MB 이하로 선택하세요.');return;}
   lock.current=true;setBusy(true);setError('');setStatus('');
   try{
-   const result=await supabase.storage.from(bucket).upload(recordId+'/'+crypto.randomUUID()+'.'+format.extension,file,{
+   const attachmentId=await videoAttachmentId(file,stage);
+   const path=recordId+'/'+attachmentId+'.'+format.extension;
+   const alreadySaved=(items:Video[])=>items.some(item=>item.object_path.slice(0,item.object_path.lastIndexOf('.'))===recordId+'/'+attachmentId);
+   const existing=await read();
+   if(alreadySaved(existing)){
+    setVideos(existing);
+    throw Error('같은 파일이 이 보수 단계에 이미 저장되어 있습니다. 위 영상 목록을 확인하세요.');
+   }
+   const result=await supabase.storage.from(bucket).upload(path,file,{
     contentType:format.mime,cacheControl:'0',
     metadata:{location:location.trim(),operatingState:operatingState.trim(),stage},
    });
-   if(result.error)throw Error(readableError(result.error));
+   if(result.error){
+    const latest=await read();
+    if(alreadySaved(latest)){
+     setVideos(latest);
+     throw Error('같은 파일이 이 보수 단계에 이미 저장되어 있습니다. 위 영상 목록을 확인하세요.');
+    }
+    throw Error(readableError(result.error));
+   }
    setRecentPath(result.data.path);
    setFile(null);setLocation('');setOperatingState('');
    if(input.current)input.current.value='';
