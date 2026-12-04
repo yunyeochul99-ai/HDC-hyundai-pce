@@ -51,3 +51,6 @@
  padding:3px 6px;border-radius:999px;background:#f7fbff;color:#173b63;font-size:12px;font-weight:750;
 }
 .ob-action .filter-tabs>.ob-focus-tab:focus-visible{outline:2px solid #264e76;outline-offset:3px}
+
+.ob-action .ob-emergency-tab { color: #a31329; border-color: #e8aab4; }
+.ob-action .ob-emergency-tab[aria-pressed="true"] { color: white; background: #a31329; border-color: #a31329; }

@@ -56,7 +56,8 @@ import {emptyApproval,loadFormApprovals,type FormApprovalState} from './checklis
 import {emptyCatalog,mergeCatalog,mergeCatalogLists,loadCatalog,type Catalog,type CatalogCreated} from './catalog';
 import ProcedureTab from './ProcedureTab';
 import SafetyInspections from './SafetyInspections';
-import MajorIssues from './MajorIssues';
+import MajorIssues,{type Issue,type RepairIntake} from './MajorIssues';
+import {getAssigneePreferences} from './InspectionAssigneeSettings';
 import {PlanFields,PlanSummary,PlanningBoard,MaintenanceSummary} from './WorkPlanning';
 import {defaultPlan,defaultPolicy,normalizePlan,assessPlan,getPolicy,savePolicy,loadPlans,savePlannedRecord,type WorkPlan,type MaintenancePolicy} from './maintenance';
 import {readableError} from './backend';
@@ -124,6 +125,24 @@ export default function Workspace({userName,userId,onSignOut,onOpenAdmin,onOpenA
  useEffect(()=>{if(window.location.hash!=='#'+tab)window.history.replaceState(null,'','#'+tab);},[tab]);
  useEffect(()=>{const move=()=>{const requested=window.location.hash.slice(1);if(nav.some(n=>n[0]===requested)){setTab(requested);setSearch('')}};window.addEventListener('hashchange',move);return()=>window.removeEventListener('hashchange',move);},[]);
  async function post(record:Rec){const {inspectionRequestId,preventiveTaskId,sourceInspectionId,...rawBody}=record;const body={...rawBody,photoDetails:attachedPhotoDetails(record.photoIds,record.photoDetails)};if(preventiveTaskId&&record.version===0){const {planning,...inspection}=body;return await finishPreventiveInbox(preventiveTaskId,inspection) as Rec;}if(formApproval.isOwner&&record.version>0){const {planning,...ownerBody}=body;const result=await supabase.rpc('hdc_v2_owner_record_save',{p_record:ownerBody,p_planning:requestIds.has(record.id)?null:planning||null});if(result.error)throw Error(readableError(result.error));return result.data as Rec;}if(inspectionRequestId){const {planning,...inspection}=body;return await finishInspectionRequest(inspectionRequestId,inspection) as Rec;}const {data,error}=await savePlannedRecord(body,body.planning);if(error)throw Error(readableError(error));return data as Rec;}
+ async function saveIssueRepair(issue:Issue,intake:RepairIntake){
+  const equipment=d.equipment.find(e=>e.id===intake.equipmentId&&!retiredEquipment.has(e.id));
+  if(!equipment)throw Error('작업 가능한 설비를 선택하세요.');
+  const response=await appFetch('/api/records',{cache:'no-store'});
+  if(!response.ok)throw Error('기존 수리 접수 여부를 확인할 수 없습니다.');
+  const current=(await response.json()).records as Rec[];
+  if(!current.some(r=>r.id===issue.id)){
+   const preferences=await getAssigneePreferences();
+   const preferred=preferences?.overrides[userId]||preferences?.defaultId;
+   const assignee=hub.members.find(member=>member.id===preferred)?.name||'';
+   const saved=await post({...blank(),id:issue.id,equipmentId:equipment.id,equipmentName:equipment.name,
+    title:issue.title,assignee,priority:intake.urgent?'긴급':'보통',
+    note:'[주요 이슈 '+issue.id+']\n'+issue.content,
+    planning:{...defaultPlan,category:intake.urgent?'긴급사후보전':'고장수리'}});
+   setRecords(rows=>[saved,...rows.filter(r=>r.id!==saved.id)]);
+  }
+  await refresh();
+ }
  async function retry(){if(lock.current||saveLock.current)return;lock.current=true;setBusy(true);let count=0,failed=0,incomplete=0;let message='';try{for(const r of [...queueRef.current]){if(!ready(r)){incomplete++;continue;}setTransferStatus({phase:'saving',recordId:r.id,title:r.title,message:'기기에 임시 저장된 기록을 서버에 등록하고 있습니다.'});try{const saved=await post(r);count++;setLastSaved(saved);setTransferStatus({phase:'saved',recordId:saved.id,title:saved.title,photoCount:saved.photoIds.length,at:Date.parse(saved.updatedAt||'')||Date.now()});try{persist(q=>q.filter(x=>x.id!==r.id||JSON.stringify(x)!==JSON.stringify(r)));}catch{message='서버 등록 완료 · 기기 대기 기록 정리는 저장소 설정을 확인하세요.';}}catch(e){failed++;message=e instanceof Error?e.message:'전송 실패';}}if(failed)setTransferStatus({phase:'failed',message:`${count}건 등록 완료 · ${failed}건 등록 결과 확인 필요 · 미완성 ${incomplete}건. ${message}`});else if(incomplete)setTransferStatus({phase:'draft',message:`${count}건 서버 등록 완료 · 미완성 ${incomplete}건은 기기에만 남아 있습니다.`});toast(`${count}건 저장 · 미완성 ${incomplete}건 · 실패 ${failed}건${message?' / '+message:''}`);}finally{setBusy(false);lock.current=false;await refresh();}}
  function startPreventiveTask(task:PreventiveTask,date:string){
   if(task.completed_at||task.blocked)return;
@@ -186,7 +205,12 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
  {overviewArchive}
  </>}/>}
  {tab!=='overview'&&<>{overviewOwnerRecords}{overviewArchive}</>}
- {tab==='issues'&&<MajorIssues userId={userId} userName={userName} isOwner={formApproval.isOwner} onCreateRequest={issue=>{setTab('inspection');openForm('inspection');setModal(current=>current?{...current,title:issue.title.slice(0,200),note:'[주요 이슈 '+issue.id+']\n'+issue.content+(issue.sketch.length?'\n현장 스케치: 주요 이슈 탭에서 기록 참조':'')+(issue.audio_data?'\n음성 녹음: 주요 이슈 탭에서 재생':'')}:current);setFiles([]);setTemplateId('');setError('');}}/>}
+ {tab==='issues'&&<MajorIssues userId={userId} userName={userName} isOwner={formApproval.isOwner}
+  equipment={d.equipment.filter(e=>!retiredEquipment.has(e.id))}
+  repairStatus={id=>deletedWorkIds.has(id)?'취소 · 보관됨':records.find(r=>r.id===id&&r.type==='workorder')?.status||''}
+  onRepair={saveIssueRepair}
+  onCancelRepair={id=>{const record=records.find(r=>r.id===id&&r.type==='workorder'&&r.status==='접수');if(record)setArchiveSelection(record);}}
+ /> }
   {tab==='safety'&&<SafetyInspections userId={userId} userName={userName} isOwner={formApproval.isOwner}/>}
   {tab==='inspection'&&<InspectionHub workflow={workflow} search={search} onSearchChange={setSearch} catalog={allCatalog} templates={allTemplates} state={hub} approval={formApproval} userId={userId} isAdmin={isAdmin||formApproval.isOwner} onRefresh={refresh} onAddForm={openCatalog} onStartPreventive={startPreventiveTask} onViewPreventive={id=>{const record=records.find(r=>r.id===id&&!deletedWorkIds.has(r.id));if(record)setDetail({kind:'record',record});else{void refresh();toast('현재 조회할 수 없는 기록입니다. 목록을 새로 확인합니다.');}}} onStart={async(t,request?:InspectionRequest)=>{setEditorStage('all');if(request){const requestId=request.id;try{const latest=await loadInspectionHub();setHub(latest);const current=latest.requests.find(x=>x.id===requestId);if(!current||current.completed_at||current.archived){toast('이미 처리된 점검요청입니다. 목록을 새로고침하세요.');return;}if(current.equipment_id!==t.equipment){toast('접수 설비가 변경되었습니다. 목록을 새로고침하고 해당 설비의 점검을 시작하세요.');await refresh();return;}await acceptInspection(requestId);setWorkflow(await loadWorkflow());request=current;}catch{toast('최신 접수 내용을 확인하지 못했습니다. 다시 시도하세요.');return;}}const r=blank();r.type='inspection';r.equipmentId=t.equipment;r.equipmentName=t.equipmentName||allCatalog.equipment.find(e=>e.id===t.equipment)?.name||t.equipment;r.title=t.title;r.assignee=request?hub.members.find(m=>m.id===request.assignee_id)?.name||'':userName;r.note=request?'이상 접수 증상: '+request.symptom:'';r.inspectionRequestId=request?.id;if(request?.dates_managed){r.date=request.date;r.dueDate=request.dueDate||'';}r.items=t.items.map(i=>({name:i.name,standard:i.criteria,result:'미점검',value:'',note:''}));setModal(r);setTemplateId(t.id);setFiles([]);setError('');}} history={<Card><div className="card-heading"><div><h2>저장된 점검 기록 <span className="number-pill">{checks.length}</span></h2><p>서버 저장 완료 기록</p></div></div>{checks.filter(match).length?<div>{checks.filter(match).map(r=><button className="record-item" key={r.id} onClick={()=>setDetail({kind:'record',record:r})}><span className={`record-bullet ${r.items.some(i=>i.result==='불량')?'bad':''}`}><Icon name="check"/></span><div><b>{r.title}</b><small>{r.equipmentName} · {r.date} · {r.assignee||'담당 미기재'}</small></div><Tag tone={r.items.some(i=>i.result==='불량')?'red':'green'}>{r.items.some(i=>i.result==='불량')?'불량 포함':'점검 완료'}</Tag><Icon name="arrow" size={16}/></button>)}</div>:<div className="empty"><Icon name="check" size={36}/><h3>{search.trim()?'검색 조건에 맞는 점검 기록이 없습니다':'첫 현장 점검을 기록하세요'}</h3><p>{search.trim()?'검색어를 지우거나 설비명·담당자·날짜로 다시 찾아보세요.':'양식을 선택하고 결과를 저장하면 이곳에 쌓입니다.'}</p></div>}</Card>}/>}
  {tab==='statutory'&&<PreventivePlanManager key="statutory" legal plans={managedPlans.filter(p=>/^법정\s*검사$/.test(p.method.trim()))} catalog={preventiveCatalog} retiredIds={retiredEquipment} equipment={d.equipment.filter(e=>!retiredEquipment.has(e.id))} onRefresh={refresh} onOpen={p=>setDetail({kind:'template',...p})} onCreate={async p=>{try{const latest=await loadPreventiveCatalog();setPreventiveCatalog(latest);const current=mergePreventivePlans((data.workorders||[]) as PreventivePlan[],latest).find(plan=>plan.id===p.id);if(!current||!usablePreventivePlan(current)){toast('최신 계획 승인 상태를 확인하세요.');return;}setTab('orders');openForm('workorder',current,latest);}catch{toast('검사 계획의 최신 상태를 확인하지 못했습니다. 다시 시도하세요.');}}}/>}

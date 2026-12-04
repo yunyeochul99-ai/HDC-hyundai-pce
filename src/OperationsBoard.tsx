@@ -1,6 +1,6 @@
 import {CostEvidence} from './CostEvidence';
 import {useState,type ReactNode} from 'react';
-import {buildOperations,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
+import {buildOperations,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import './operations-board.css';
 const num=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 const timeChange=(n:number)=>n>0?num(n)+'분 단축':n<0?num(-n)+'분 증가':'변화 없음';
@@ -11,9 +11,13 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  onGo:(tab:string)=>void;costCase:ReactNode;isOwner:boolean;afterActions?:ReactNode;
 }){
  const [range,setRange]=useState<Horizon>('month');
- const [view,setView]=useState<'focus'|'periodic'|'statutory'|'recheck'>('focus');
+ const [view,setView]=useState<'focus'|'periodic'|'statutory'|'recheck'|'emergency'>('focus');
  const [expanded,setExpanded]=useState(false);
  const board=buildOperations(records,plans,today,range);
+ const [from,to]=dateRange(today,range);
+ const emergency=records.filter(r=>r.type==='workorder'&&r.status!=='완료'&&
+  (r.planning?.category==='긴급사후보전'||(r.priority==='긴급'&&r.planning?.category==='고장수리'))&&
+  r.date>=from&&r.date<=to).sort((a,b)=>b.date.localeCompare(a.date));
  const legal=board.periodic.filter(plan=>plan.source==='법정 검사');
  const preventive=board.periodic.filter(plan=>plan.source==='예방정비');
  const changes=board.cm.filter(x=>x.metric.saved!==0);
@@ -35,10 +39,16 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <button className="secondary" onClick={()=>onGo('orders')}>작업계획·승인 보기</button></div>
    <div className="filter-tabs" role="group" aria-label="점검 구분">
     <button className="ob-focus-tab" aria-pressed={view==='focus'} onClick={()=>selectView('focus')}>특별점검 <span>{board.focus.length+board.unlinked.length}건</span></button>
+    <button className={'ob-emergency-tab '+(view==='emergency'?'selected':'')} aria-pressed={view==='emergency'} onClick={()=>selectView('emergency')}>긴급 수리 · 병목 상황 <span>{emergency.length}건</span></button>
     <button className={view==='periodic'?'selected':''} aria-pressed={view==='periodic'} onClick={()=>selectView('periodic')}>정기점검 <span>{preventive.length}건</span></button>
     <button className={view==='statutory'?'selected':''} aria-pressed={view==='statutory'} onClick={()=>selectView('statutory')}>법정검사 <span>{legal.length}건</span></button>
     <button className={view==='recheck'?'selected':''} aria-pressed={view==='recheck'} onClick={()=>selectView('recheck')}>정비 후 확인 <span>{board.recheck.length}건</span></button>
    </div>
+   {view==='emergency'&&<>
+    {list(emergency).map(r=>task(r,<>{r.status} · {workStep(r)}<small>병목 상황 · {r.note.split(/\r?\n/).map(line=>line.match(/병목\s*상황\s*[:：]\s*(.+)/)?.[1]).find(Boolean)||'상세 기록 확인'}</small></>))}
+    {!emergency.length&&<p className="ob-empty">선택 기간에 접수된 미완료 긴급 수리가 없습니다.</p>}
+    <button className="text-btn" onClick={()=>onGo('issues')}>병목 상황 기록·수리 접수 ↗</button>
+   </>}
    {view==='focus'&&<>
     {list(board.focus).map(x=>task(x.record,<>{workStep(x.record)}<small>{x.reasons.join(' · ')}</small></>))}
     {visibleUnlinked.length>0&&<><h3>조치 연결 미확인</h3>{visibleUnlinked.map(r=>task(r,'조치 작업 연결 확인'))}</>}
@@ -55,7 +65,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     {list(board.recheck).map(r=>task(r,<>{r.planning!.actualEndAt.slice(0,10)} 완료<small>{!r.planning!.safetyChecked||!r.planning!.functionChecked||!r.planning!.qualityChecked||!r.planning!.productionHandedOver?'복구 확인 근거 보완':'동일 부품 반복 이력 확인'}</small></>))}
     {!board.recheck.length&&<p className="ob-empty">현재 완료 자료에서 재확인 후보가 확인되지 않았습니다.</p>}
     <p className="ob-period">기간 내 종료 확인 {board.inPeriod.length}건 · 종료일 미확인(전체) {board.undated.length}건</p><button className="text-btn" onClick={()=>onGo('completion')}>완료·복구 확인 기록 ↗</button></>}
-   {(view==='focus'?(board.focus.length+board.unlinked.length>limit):view==='statutory'?legal.length>limit:view==='periodic'?(preventive.length>limit||board.dueOrders.length>limit):board.recheck.length>limit)&&<button type="button" className="secondary" onClick={()=>setExpanded(!expanded)}>{expanded?'접기':'전체 보기'}</button>}
+   {(view==='focus'?(board.focus.length+board.unlinked.length>limit):view==='statutory'?legal.length>limit:view==='periodic'?(preventive.length>limit||board.dueOrders.length>limit):view==='emergency'?emergency.length>limit:board.recheck.length>limit)&&<button type="button" className="secondary" onClick={()=>setExpanded(!expanded)}>{expanded?'접기':'전체 보기'}</button>}
    <details className="ob-disclosure"><summary>점검 분류 기준</summary><p>특별점검은 긴급·불량·기한 경과를 먼저 표시하고 설비 상태, 생산·품질 영향, 같은 설비와 부품의 90일 내 확인 고장 2건 이상도 검토합니다. 이슈 문구만으로 지정하지 않으며 작업 지시나 운전 판단을 대신하지 않습니다.</p><p>정기점검은 법정 검사일과 예방정비 주기를 구분합니다. 정비 후 확인은 복구 근거가 빠졌거나 확인 고장이 반복된 완료 기록만 보여줍니다.</p></details>
   </section>
   <details className="card ob-flow ob-disclosure"><summary>설비보전 업무 순서</summary><ol>

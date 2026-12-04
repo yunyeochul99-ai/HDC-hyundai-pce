@@ -2,18 +2,41 @@ import {useEffect,useRef,useState} from 'react';
 import {supabase,readableError} from './backend';
 import './major-issues.css';
 type Pt=[number,number];type Stroke=Pt[];
-type Issue={id:string;title:string;content:string;sketch:Stroke[];photos:string[];audio_data?:string;author_id:string;author_name:string;version:number;created_at:string;updated_at:string};
+export type Issue={id:string;title:string;content:string;sketch:Stroke[];photos:string[];audio_data?:string;author_id:string;author_name:string;version:number;created_at:string;updated_at:string};
+export type RepairIntake={equipmentId:string;urgent:boolean};
 type Speech={lang:string;continuous:boolean;interimResults:boolean;onresult:((e:{resultIndex:number;results:ArrayLike<{isFinal:boolean;0:{transcript:string}}>})=>void)|null;onerror:(()=>void)|null;onend:(()=>void)|null;start:()=>void;stop:()=>void};
 const uid=()=>crypto.randomUUID(),when=(s:string)=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(new Date(s)),sig=(r:Issue)=>JSON.stringify([r.title,r.content,r.sketch,r.photos]);
-export default function MajorIssues({userId,userName,isOwner,onCreateRequest}:{userId:string;userName:string;isOwner:boolean;onCreateRequest:(issue:Issue)=>void}){
+export default function MajorIssues({userId,userName,isOwner,equipment,repairStatus,onRepair,onCancelRepair}:{userId:string;userName:string;isOwner:boolean;equipment:{id:string;name:string}[];repairStatus:(id:string)=>string;onRepair:(issue:Issue,intake:RepairIntake)=>Promise<void>;onCancelRepair:(id:string)=>void}){
  const [rows,S]=useState<Issue[]>([]),[record,R]=useState<Issue|null>(null),[saved,V]=useState<Issue|null>(null),[edit,E]=useState(false),[loading,L]=useState(true),[saving,B]=useState(false),[voice,Q]=useState(false),[recording,Rec]=useState(false),[error,H]=useState(''),[search,F]=useState('');
+ const [intake,setIntake]=useState<RepairIntake>({equipmentId:'',urgent:false});
+ const saveLock=useRef(false);
  const rec=useRef<Speech|null>(null),media=useRef<MediaRecorder|null>(null),audioChunks=useRef<Blob[]>([]),audioTimer=useRef<number|undefined>(undefined),drawing=useRef(false),svg=useRef<SVGSVGElement>(null),dirty=!!record&&(!saved||sig(record)!==sig(saved)),canEdit=!!record&&(isOwner||record.author_id===userId);
  async function refresh(){L(true);H('');try{const {data,error}=await supabase.from('hdc_v2_major_issues').select('id,title,content,sketch,author_id,author_name,version,created_at,updated_at').order('updated_at',{ascending:false});if(error)throw Error(readableError(error));S((data||[]) as Issue[]);}catch(e){H(e instanceof Error?e.message:'이슈 기록을 불러오지 못했습니다.');}finally{L(false);}}
  useEffect(()=>{void refresh();return()=>{rec.current?.stop();media.current?.stop();if(audioTimer.current)window.clearTimeout(audioTimer.current);};},[]);
- function newIssue(){if(dirty&&!confirm('저장하지 않은 내용을 버리고 새 이슈를 작성할까요?'))return;const now=new Date().toISOString();const r:Issue={id:uid(),title:'',content:'',sketch:[],photos:[],audio_data:'',author_id:userId,author_name:userName,version:0,created_at:now,updated_at:now};R(r);V(null);E(true);H('');}
- async function open(r:Issue){if(dirty&&!confirm('저장하지 않은 내용을 버리고 다른 이슈를 열까요?'))return;R({...r,audio_data:'',photos:[]});V({...r,audio_data:'',photos:[]});E(false);H('');if(r.audio_data!==undefined&&r.photos!==undefined)return;const {data,error}=await supabase.from('hdc_v2_major_issues').select('audio_data,photos').eq('id',r.id).maybeSingle();if(error){H(readableError(error));return;}if(data){R(x=>x?.id===r.id?{...x,audio_data:data.audio_data||'',photos:data.photos||[]}:x);V(x=>x?.id===r.id?{...x,audio_data:data.audio_data||'',photos:data.photos||[]}:x);}}
+ function resetIntake(){setIntake({equipmentId:'',urgent:false});}
+ function newIssue(){if(saveLock.current)return;if(dirty&&!confirm('저장하지 않은 내용을 버리고 새 이슈를 작성할까요?'))return;resetIntake();const now=new Date().toISOString();const r:Issue={id:uid(),title:'',content:'',sketch:[],photos:[],audio_data:'',author_id:userId,author_name:userName,version:0,created_at:now,updated_at:now};R(r);V(null);E(true);H('');}
+ async function open(r:Issue){if(saveLock.current)return;if(dirty&&!confirm('저장하지 않은 내용을 버리고 다른 이슈를 열까요?'))return;resetIntake();R({...r,audio_data:'',photos:[]});V({...r,audio_data:'',photos:[]});E(false);H('');if(r.audio_data!==undefined&&r.photos!==undefined)return;const {data,error}=await supabase.from('hdc_v2_major_issues').select('audio_data,photos').eq('id',r.id).maybeSingle();if(error){H(readableError(error));return;}if(data){R(x=>x?.id===r.id?{...x,audio_data:data.audio_data||'',photos:data.photos||[]}:x);V(x=>x?.id===r.id?{...x,audio_data:data.audio_data||'',photos:data.photos||[]}:x);}}
  function patch(p:Partial<Issue>){R(r=>r?{...r,...p}:r);}
- async function save(){if(!record||saving)return;if(!record.title.trim()){H('제목을 입력하세요.');return;}B(true);H('');try{const {data,error}=await supabase.rpc('hdc_v2_major_issue_save',{p_record:record,p_expected_version:record.version});if(error)throw Error(readableError(error));const r=data as Issue;S(xs=>[{...r,audio_data:undefined,photos:undefined as unknown as string[]},...xs.filter(x=>x.id!==r.id)].sort((a,b)=>b.updated_at.localeCompare(a.updated_at)));R(r);V(r);E(false);}catch(e){H(e instanceof Error?e.message:'저장에 실패했습니다. 새로고침 후 다시 시도하세요.');}finally{B(false);}}
+ async function save(repairOnly=false){
+  if(!record||saveLock.current)return;
+  if(!record.title.trim()){H('제목을 입력하세요.');return;}
+  saveLock.current=true;B(true);H('');
+  let issueSaved=repairOnly;
+  try{
+   let r=record;
+   if(!repairOnly){
+    const {data,error}=await supabase.rpc('hdc_v2_major_issue_save',{p_record:record,p_expected_version:record.version});
+    if(error)throw Error(readableError(error));
+    r=data as Issue;
+    S(xs=>[{...r,audio_data:undefined,photos:undefined as unknown as string[]},...xs.filter(x=>x.id!==r.id)].sort((a,b)=>b.updated_at.localeCompare(a.updated_at)));
+    R(r);V(r);E(false);issueSaved=true;
+   }
+   if(intake.equipmentId&&!repairStatus(r.id))await onRepair(r,intake);
+   resetIntake();
+  }catch(e){
+   H((issueSaved?'이슈는 저장됐습니다. 수리 접수 재시도: ':'')+(e instanceof Error?e.message:'저장 결과를 확인한 뒤 다시 시도하세요.'));
+  }finally{saveLock.current=false;B(false);}
+ }
  function appendVoice(text:string){R(r=>r?{...r,content:(r.content?r.content+'\n':'')+text}:r);}
  function dictation(){if(voice){rec.current?.stop();Q(false);return;}const w=window as unknown as {SpeechRecognition?:new()=>Speech;webkitSpeechRecognition?:new()=>Speech};const C=w.SpeechRecognition||w.webkitSpeechRecognition;if(!C){H('이 브라우저는 음성 입력을 지원하지 않습니다. Chrome 또는 Edge를 사용하세요.');return;}const r=new C();r.lang='ko-KR';r.continuous=true;r.interimResults=false;r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)appendVoice(e.results[i][0].transcript);};r.onerror=()=>{Q(false);H('마이크 권한을 확인하세요.');};r.onend=()=>Q(false);rec.current=r;H('');Q(true);r.start();}
  function stopAudio(){if(media.current&&media.current.state!=='inactive')media.current.stop();if(audioTimer.current)window.clearTimeout(audioTimer.current);}
@@ -28,10 +51,24 @@ export default function MajorIssues({userId,userName,isOwner,onCreateRequest}:{u
   <div className="major-intro card"><div><span className="safety-eyebrow">MAJOR ISSUE NOTEBOOK</span><h2>주요 이슈사항</h2><p>현장 병목·반복 불량·대기·개선 아이디어를 작성자별로 기록합니다.</p></div><button className="secondary" disabled={loading} onClick={()=>void refresh()}>기록 새로고침</button></div>
   <div className="major-layout"><aside className="major-list card"><div className="major-list-head"><div><h3>작성자별 이슈 · {shown.length}건</h3><small>최신 수정순</small></div><button className="primary" onClick={newIssue}>이슈 작성 +</button></div><input className="major-search" placeholder="제목·작성자·내용 검색" value={search} onChange={e=>F(e.target.value)}/>{loading?<p className="major-empty">불러오는 중…</p>:shown.map(r=><button className={'major-row '+(record?.id===r.id?'selected':'')} key={r.id} onClick={()=>open(r)}><b>{r.title}</b><span>{r.author_name||'작성자 미기재'} · {when(r.updated_at)}</span><small>{r.content||'내용 없음'}{r.sketch.length?' · 스케치':''}</small></button>)}{!loading&&!shown.length&&<p className="major-empty">저장된 이슈가 없습니다.</p>}</aside>
   <article className="major-editor card">{!record?<div className="major-empty"><h3>이슈를 선택하거나 작성하세요</h3><p>음성 입력은 글로 저장되고, 그림판에는 현장 스케치를 남길 수 있습니다.</p><button className="primary" onClick={newIssue}>주요 이슈 작성</button></div>:<><div className="major-editor-head"><div><span className="safety-eyebrow">{record.author_name||userName} · {record.version?'저장 기록':'새 기록'}</span>{edit?<input className="major-title" maxLength={180} placeholder="제목 (예: 상차 대기 병목)" value={record.title} onChange={e=>patch({title:e.target.value})}/>:<h2>{record.title}</h2>}<small>{record.version?'작성 '+when(record.created_at)+' · 수정 '+when(record.updated_at):'작성 중 · 서버 저장 후 공유됩니다.'}</small></div></div>
-   <label className="major-body">관찰 내용·원인 추정·대기시간·개선 아이디어<textarea rows={8} maxLength={12000} disabled={!edit} placeholder="설비명·위치·발생 시각·영향·임시조치 등 떠오르는 내용을 자유롭게 기록하세요." value={record.content} onChange={e=>patch({content:e.target.value})}/></label>
+   <label className="major-body">관찰 내용·원인 추정·병목 상황·대기시간·개선 아이디어<textarea rows={8} maxLength={12000} disabled={!edit} placeholder="설비명·위치·발생 시각·병목 상황(예: 대체 설비 없음으로 철근 절단 중단)·임시조치를 기록하세요." value={record.content} onChange={e=>patch({content:e.target.value})}/></label>
    {edit&&<div className="major-voice"><button type="button" className="secondary" onClick={dictation}>{voice?'음성 입력 중지':'🎙 음성 받아쓰기'}</button><button type="button" className={recording?'danger-button':'secondary'} onClick={()=>void recordAudio()}>{recording?'● 녹음 중지':'● 녹음 파일 추가'}</button><small>음성 받아쓰기는 글로 변환되고, 녹음은 20초 음성 메모로 저장됩니다.</small></div>}
    <div className="major-photos"><div className="major-sketch-head"><b>현장 사진</b>{edit&&<label className="major-upload">사진 추가<input type="file" accept="image/*" multiple disabled={record.photos.length>=3} onChange={e=>{void addPhotos(e.target.files);e.currentTarget.value='';}}/></label>}</div>{record.photos.length>0?<div className="major-photo-grid">{record.photos.map((src,i)=><figure key={i}><img src={src} alt={'현장 사진 '+(i+1)}/>{edit&&<button className="text-btn" onClick={()=>patch({photos:record.photos.filter((_,n)=>n!==i)})}>사진 삭제</button>}</figure>)}</div>:<small>사진 없이 스케치만 작성해도 됩니다. 사진은 자동 축소 후 저장됩니다.</small>}</div>
    {record.audio_data&&<div className="major-audio"><b>녹음 메모</b><audio controls preload="none" src={record.audio_data}/>{edit&&<button className="text-btn" onClick={()=>patch({audio_data:''})}>녹음 삭제</button>}</div>}\n   <div className="major-sketch-head"><b>현장 스케치</b>{edit&&<button className="text-btn" onClick={()=>patch({sketch:[]})}>스케치 지우기</button>}</div><svg ref={svg} className={'major-sketch '+(edit?'drawing':'')} viewBox="0 0 1000 500" aria-label="현장 스케치" onPointerDown={start} onPointerMove={move} onPointerUp={()=>drawing.current=false} onPointerCancel={()=>drawing.current=false}>{record.sketch.map((stroke,i)=><polyline key={i} points={stroke.map(p=>p.join(',')).join(' ')} fill="none" stroke="#d5142b" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}</svg>
-   <p className="major-flow">저장한 뒤 <b>이상 발견 접수 작성</b>을 누르면 제목과 설명을 접수 양식에 옮깁니다. 설비·세부 내용을 확인하고 사용자가 접수 저장을 완료해야 정식 접수가 됩니다. 스케치는 이 이슈 기록에서 확인하세요.</p>{error&&<div className="error-msg" role="alert">{error}</div>}
-   <div className="major-actions">{edit?<><button className="primary" disabled={saving||recording} onClick={()=>void save()}>{saving?'저장 중…':'서버에 저장'}</button>{saved&&<button className="secondary" onClick={()=>{R(saved);E(false);}}>변경 취소</button>}</>:<>{canEdit&&<button className="secondary" onClick={()=>E(true)}>내용 수정</button>}{canEdit&&<button className="primary" onClick={()=>onCreateRequest(record)}>이상 발견 접수 작성 →</button>}</>}</div>{dirty&&<small className="major-dirty">저장되지 않은 변경사항이 있습니다.</small>}</>}</article></div></div></section>;
+   {canEdit&&!repairStatus(record.id)&&<fieldset disabled={saving}>
+    <legend>수리 접수</legend>
+    <label>수리 대상 설비<select value={intake.equipmentId} onChange={e=>setIntake({...intake,equipmentId:e.target.value})}>
+     <option value="">이슈만 기록</option>
+     {equipment.map(e=><option key={e.id} value={e.id}>{e.name} ({e.id})</option>)}
+    </select></label>
+    <label><input type="checkbox" checked={intake.urgent} disabled={!intake.equipmentId} onChange={e=>setIntake({...intake,urgent:e.target.checked})}/> 긴급정비</label>
+    <p className="major-flow">설비를 선택하면 이슈 저장과 함께 수리 접수됩니다. 현장 사진과 스케치는 이슈 기록에서 확인할 수 있습니다.</p>
+   </fieldset>}
+   {repairStatus(record.id)&&<p role="status">연결된 수리 작업 · {repairStatus(record.id)}</p>}
+   {error&&<div className="error-msg" role="alert">{error}</div>}
+   <div className="major-actions">{edit?<><button className="primary" disabled={saving||recording} onClick={()=>void save()}>{saving?'저장 중…':intake.equipmentId?'이슈 저장 및 수리 접수':'서버에 저장'}</button>{saved&&<button className="secondary" disabled={saving} onClick={()=>{R(saved);E(false);resetIntake();}}>변경 취소</button>}</>:<>
+    {canEdit&&<button className="secondary" disabled={saving} onClick={()=>E(true)}>내용 수정</button>}
+    {canEdit&&intake.equipmentId&&!repairStatus(record.id)&&<button className="primary" disabled={saving} onClick={()=>void save(true)}>수리 접수</button>}
+    {isOwner&&repairStatus(record.id)==='접수'&&<button className="secondary" onClick={()=>onCancelRepair(record.id)}>수리 접수 취소</button>}
+   </>}</div>{dirty&&<small className="major-dirty">저장되지 않은 변경사항이 있습니다.</small>}</>}</article></div></div></section>;
 }
