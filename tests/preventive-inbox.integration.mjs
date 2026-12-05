@@ -36,6 +36,10 @@ try{
  $$ begin r:=r||'{"version":1}'::jsonb; insert into public.hdc_v2_records values(r->>'id',r);return r;end; $$;
  `);
  await db.exec(sql);
+ const apiFix=await readFile(new URL('20261205024600_preventive_result_named_parameters.sql',dir),'utf8');
+ await db.exec(apiFix);
+ const namedFinish='select public.hdc_v2_finish_preventive_inbox(p_task => $1, p_record => $2)';
+ const fakeId='90000000-0000-4000-8000-000000000001';
  await db.query('insert into auth.users values($1),($2)',[facility,ordinary]);
  await db.query("insert into public.hdc_v2_profiles values($1,true,'시설 담당'),($2,true,'일반 구성원')",[facility,ordinary]);
  await db.query('insert into hdc_v2_private.safety_recorders values($1)',[facility]);
@@ -52,9 +56,11 @@ try{
  assert.equal(await get("select count(*)::int from hdc_v2_private.preventive_candidates() where equipment_id='B' and items is not null"),0);
  await db.exec("set role anon");
  await assert.rejects(db.query("select public.hdc_v2_preventive_inbox()"),{code:'42501'});
+ await assert.rejects(db.query(namedFinish,[fakeId,{}]),{code:'42501'});
  await db.exec("reset role; set role authenticated");
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[ordinary]);
  assert.deepEqual(await get('select public.hdc_v2_preventive_inbox()'),{allowed:false});
+ await assert.rejects(db.query(namedFinish,[fakeId,{}]),{code:'42501'});
  await assert.rejects(db.query("select hdc_v2_private.populate_preventive_inbox('2027-02-01')"),{code:'42501'});
  await assert.rejects(db.query("select * from hdc_v2_private.preventive_inbox"),{code:'42501'});
  await assert.rejects(db.query("select public.hdc_v2_add_special_preventive(gen_random_uuid(),'A','이상음','확인 기준')"),{code:'42501'});
@@ -71,7 +77,7 @@ try{
    let state=await get('select public.hdc_v2_preventive_inbox()');
    assert.equal(state.tasks[0].id,uuid);
    assert.equal(state.tasks[0].due_on,d);
-   const finish='select public.hdc_v2_finish_preventive_inbox($1,$2)';
+   const finish=namedFinish;
    const body={id:'fixture-1',type:'inspection',equipmentId:'A',version:0,items:[{name:'특별점검',standard:'잘못된 기준',result:'양호'}]};
    await assert.rejects(db.query(finish,[uuid,body]),{code:'22023'});
    body.items[0].standard='정상 기준서 제1항';body.items[0].result='해당없음';
