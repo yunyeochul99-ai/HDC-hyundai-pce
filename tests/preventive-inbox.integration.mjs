@@ -33,11 +33,17 @@ try{
  create function hdc_v2_private.is_approved() returns boolean language sql stable as
  $$ select exists(select 1 from public.hdc_v2_profiles where id=auth.uid() and approved) $$;
  create function hdc_v2_private.save_planned_record(r jsonb,p jsonb) returns jsonb language plpgsql as
- $$ begin r:=r||'{"version":1}'::jsonb; insert into public.hdc_v2_records values(r->>'id',r);return r;end; $$;
+ $$ begin
+ if (r->>'date') is distinct from to_char(now() at time zone 'Asia/Seoul','YYYY-MM-DD')
+    or coalesce(r->>'dueDate','')<>'' then
+   raise exception using errcode='42501',message='Unexpected user-assigned record date or deadline';
+ end if;
+ r:=r||'{"version":1}'::jsonb; insert into public.hdc_v2_records values(r->>'id',r);return r;end; $$;
  `);
  await db.exec(sql);
  const apiFix=await readFile(new URL('20261205024600_preventive_result_named_parameters.sql',dir),'utf8');
  await db.exec(apiFix);
+ await db.exec(await readFile(new URL('20261205025700_preventive_result_schedule_dates.sql',dir),'utf8'));
  const namedFinish='select public.hdc_v2_finish_preventive_inbox(p_task => $1, p_record => $2)';
  const fakeId='90000000-0000-4000-8000-000000000001';
  await db.query('insert into auth.users values($1),($2)',[facility,ordinary]);
@@ -83,12 +89,17 @@ try{
    body.items[0].standard='정상 기준서 제1항';body.items[0].result='해당없음';
    await assert.rejects(db.query(finish,[uuid,body]),{code:'22023'});
    body.items[0].result='불량';
-   const saved=await get(finish,[uuid,body]);
+   await db.exec('reset role');
+   const overdue=await get("update hdc_v2_private.preventive_inbox set due_on=due_on-1 where id=$1 returning due_on::text",[uuid]);
+   await db.exec('set role authenticated');
+   const saved=await get(finish,[uuid,{...body,date:'1900-01-01',dueDate:'2999-12-31'}]);
+   assert.equal(saved.date,d); assert.equal(saved.dueDate,'');
    assert.equal(saved.assignee,'시설 담당'); assert.equal(saved.status,'접수');
    assert.deepEqual(await get(finish,[uuid,body]),saved);
    await assert.rejects(db.query(finish,[uuid,{...body,id:'fixture-2'}]),{code:'PT409'});
    state=await get('select public.hdc_v2_preventive_inbox()');
    assert.equal(state.tasks.find(t=>t.id===uuid).inspection_id,'fixture-1');
+   assert.equal(state.tasks.find(t=>t.id===uuid).due_on,overdue);
  }else{
    await assert.rejects(db.query("select public.hdc_v2_add_special_preventive($1,'A','추가 사유','확인 기준')",[uuid]),{code:'22023'});
  }
