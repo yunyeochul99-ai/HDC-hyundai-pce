@@ -14,7 +14,7 @@ const duties=[
  {id:'supervisor',title:'기전팀 진행 총괄',items:[['overview','당일 점검·수리 진행 및 미조치 사항 확인']]},
 ] as const;
 type Row={role_code:string;assignee:string;exceptions:Record<string,string>;version:number;completed_at:string|null;recorded_name:string};
-type Inbox={allowed:false}|{allowed:true;day:string;today:string;rows:Row[]};
+type Inbox={allowed:false}|{allowed:true;day:string;today:string;rows:Row[];defaults?:Record<string,string>};
 type Draft={assignee:string;exceptions:Record<string,string>};
 const empty:Draft={assignee:'',exceptions:{}};
 
@@ -33,7 +33,7 @@ export default function DailyTeamInterviews(){
  }
  useEffect(()=>{let active=true;void load(day).then(value=>{if(active)setState(value);})
   .catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[day]);
- function draft(id:string,row?:Row){return edits[id]||row||empty;}
+ function draft(id:string,row?:Row):Draft{ return edits[id]||row||{...empty,assignee:state?.allowed?state.defaults?.[id]||'':''}; }
  async function save(ids:string[],complete:boolean){
   if(busy||!state?.allowed)return;
   const rows=ids.map(id=>{
@@ -63,7 +63,7 @@ export default function DailyTeamInterviews(){
  const writable=state.day===state.today&&new Date(state.today+'T00:00:00Z').getUTCDay()!==0;
  return <section className="card facility-review" aria-label="기전팀 일일 인터뷰 점검">
   <h3>기전팀 일일 인터뷰 점검 <span className="number-pill">{state.rows.filter(row=>row.completed_at).length}/{duties.length}</span></h3>
-  <p>현장 담당자에게 확인한 결과를 기록합니다. 정상 항목은 선택해 일괄 완료하고, 이상이 있으면 해당 항목에만 내용을 입력하세요.</p>
+  <p>기본 담당자가 자동으로 입력됩니다. 담당자가 달라지면 해당 날짜의 이름을 바꿔 저장하세요. 인터뷰를 마친 정상 항목은 선택해 일괄 완료할 수 있습니다.</p>
   <label>인터뷰 점검일 <input type="date" value={day||state.day} max={state.today} disabled={busy} onChange={event=>{
    if(Object.keys(edits).length&&!window.confirm('저장하지 않은 입력을 버리고 점검일을 바꿀까요?'))return;
    setState(null);setDay(event.target.value);setEdits({});setChosen([]);setError('');setNotice('');
