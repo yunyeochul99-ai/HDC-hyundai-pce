@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {readableError,supabase} from './backend';
+import InterviewFollowUp,{type InterviewFollowUpActions} from './InterviewFollowUp';
 
 const mobileEquipmentItems=[
  ['grease','지정 급유점 그리스 주입 여부'],
@@ -27,7 +28,7 @@ type Inbox={allowed:false}|{allowed:true;day:string;today:string;rows:Row[];defa
 type Draft={assignee:string;exceptions:Record<string,string>};
 const empty:Draft={assignee:'',exceptions:{}};
 
-export default function DailyTeamInterviews(){
+export default function DailyTeamInterviews({followUp}:{followUp:InterviewFollowUpActions}){
  const [state,setState]=useState<Inbox|null>(null);
  const [day,setDay]=useState('');
  const [edits,setEdits]=useState<Record<string,Draft>>({});
@@ -121,6 +122,7 @@ export default function DailyTeamInterviews(){
       update({exceptions});
      }}/> 이상 · {label}</label>:<p>{label} · {key in value.exceptions?'이상':row?.completed_at?'이상 없음':'확인 대기'}</p>}
      {key in value.exceptions&&<label>이상 내용<textarea value={value.exceptions[key]} maxLength={600} disabled={!canEdit} onChange={e=>update({exceptions:{...value.exceptions,[key]:e.target.value}})}/></label>}
+     {row?.completed_at&&!isAmending&&row.exceptions[key]?.trim()&&<InterviewFollowUp actions={followUp} day={state.day} role={duty.id} item={key} section={duty.title} label={label} note={row.exceptions[key]}/>}
     </div>)}
     {row&&<p className="footnote">기록자 {row.recorded_name}{row.completed_at?' · 완료 '+new Date(row.completed_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):''}</p>}
     {row?.completed_at&&!isAmending&&<button type="button" className="secondary" disabled={busy||!!amending} onClick={()=>{setError('');setNotice('');setAmending(duty.id);}}>기록 수정</button>}

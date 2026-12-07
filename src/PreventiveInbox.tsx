@@ -1,12 +1,13 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {CatalogEquipment} from './catalog';
 import DailyTeamInterviews from './DailyTeamInterviews';
+import type {InterviewFollowUpActions} from './InterviewFollowUp';
 import EquipmentPicker from './EquipmentPicker';
 import {matchesEquipmentSearch} from './equipment-options';
 import {addSpecialPreventive,fetchPreventiveInbox,type PreventiveInboxData,type PreventiveTask} from './preventive-inbox';
 
-export default function PreventiveInbox({equipment,search,onStart,onView}:{
-  equipment:CatalogEquipment[];search:string;onStart:(task:PreventiveTask,date:string)=>void;onView:(id:string)=>void;
+export default function PreventiveInbox({equipment,search,onStart,onView,followUp}:{
+  equipment:CatalogEquipment[];search:string;followUp:InterviewFollowUpActions;onStart:(task:PreventiveTask,date:string)=>void;onView:(id:string)=>void;
 }){
   const [state,setState]=useState<PreventiveInboxData|null>(null);
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[adding,setAdding]=useState(false);
@@ -65,7 +66,7 @@ export default function PreventiveInbox({equipment,search,onStart,onView}:{
         <button className="primary" disabled={busy||!!error}>{busy?'접수 중…':'오늘 우선 점검으로 접수'}</button>
       </form>}
     </section>
-    <DailyTeamInterviews/>
+    <DailyTeamInterviews followUp={followUp}/>
     {groups.filter((g,i)=>i!==1||g.items.length>0).map(g=><section className="card facility-review" key={g.name}>
       <h3>{g.name} <span className="number-pill">{g.items.length}</span></h3>
       {g.items.length?g.items.map(t=><div className="hub-request" key={t.id}><div><b>{t.title}</b>

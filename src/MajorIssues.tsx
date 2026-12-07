@@ -6,7 +6,7 @@ export type Issue={id:string;title:string;content:string;sketch:Stroke[];photos:
 export type RepairIntake={equipmentId:string;urgent:boolean};
 type Speech={lang:string;continuous:boolean;interimResults:boolean;onresult:((e:{resultIndex:number;results:ArrayLike<{isFinal:boolean;0:{transcript:string}}>})=>void)|null;onerror:(()=>void)|null;onend:(()=>void)|null;start:()=>void;stop:()=>void};
 const uid=()=>crypto.randomUUID(),when=(s:string)=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(new Date(s)),sig=(r:Issue)=>JSON.stringify([r.title,r.content,r.sketch,r.photos]);
-export default function MajorIssues({userId,userName,isOwner,equipment,repairStatus,onRepair,onCancelRepair}:{userId:string;userName:string;isOwner:boolean;equipment:{id:string;name:string}[];repairStatus:(id:string)=>string;onRepair:(issue:Issue,intake:RepairIntake)=>Promise<void>;onCancelRepair:(id:string)=>void}){
+export default function MajorIssues({initialIssueId,userId,userName,isOwner,equipment,repairStatus,onRepair,onCancelRepair}:{initialIssueId?:string;userId:string;userName:string;isOwner:boolean;equipment:{id:string;name:string}[];repairStatus:(id:string)=>string;onRepair:(issue:Issue,intake:RepairIntake)=>Promise<void>;onCancelRepair:(id:string)=>void}){
  const [rows,S]=useState<Issue[]>([]),[record,R]=useState<Issue|null>(null),[saved,V]=useState<Issue|null>(null),[edit,E]=useState(false),[loading,L]=useState(true),[saving,B]=useState(false),[voice,Q]=useState(false),[recording,Rec]=useState(false),[error,H]=useState(''),[search,F]=useState('');
  const [intake,setIntake]=useState<RepairIntake>({equipmentId:'',urgent:false});
  const [bottleneck,setBottleneck]=useState('');
@@ -21,7 +21,7 @@ export default function MajorIssues({userId,userName,isOwner,equipment,repairSta
  const [preparingPhotos,setPreparingPhotos]=useState(false);
  const [photoError,setPhotoError]=useState('');
  const rec=useRef<Speech|null>(null),media=useRef<MediaRecorder|null>(null),audioChunks=useRef<Blob[]>([]),audioTimer=useRef<number|undefined>(undefined),drawing=useRef(false),svg=useRef<SVGSVGElement>(null),dirty=!!record&&(!saved||sig(record)!==sig(saved)),canEdit=!!record&&(isOwner||record.author_id===userId);
- async function refresh(){L(true);H('');try{const {data,error}=await supabase.from('hdc_v2_major_issues').select('id,title,content,sketch,author_id,author_name,version,created_at,updated_at').order('updated_at',{ascending:false});if(error)throw Error(readableError(error));S((data||[]) as Issue[]);}catch(e){H(e instanceof Error?e.message:'이슈 기록을 불러오지 못했습니다.');}finally{L(false);}}
+ async function refresh(){L(true);H('');try{const {data,error}=await supabase.from('hdc_v2_major_issues').select('id,title,content,sketch,author_id,author_name,version,created_at,updated_at').order('updated_at',{ascending:false});if(error)throw Error(readableError(error));const list=(data||[]) as Issue[];S(list);const initial=list.find(row=>row.id===initialIssueId);if(initial)void open(initial);}catch(e){H(e instanceof Error?e.message:'이슈 기록을 불러오지 못했습니다.');}finally{L(false);}}
  useEffect(()=>{void refresh();return()=>{rec.current?.stop();media.current?.stop();if(audioTimer.current)window.clearTimeout(audioTimer.current);};},[]);
  function resetIntake(){
   setIntake({equipmentId:'',urgent:false});
