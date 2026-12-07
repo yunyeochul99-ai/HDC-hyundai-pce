@@ -59,3 +59,14 @@
 .ob-metric .ob-urgent-record{width:100%;margin:3px 0;text-align:left;padding:8px;border:1px solid #e5c58f;border-radius:8px;background:#fff;color:#66370d;overflow-wrap:anywhere}
 .ob-urgent-record:hover,.ob-urgent-record:focus-visible{background:#fff1d7;border-color:#92501a}
 .ob-urgent-record small{display:block;margin-top:3px;color:#664927}
+.ob-cost-form fieldset{display:grid;gap:16px;min-width:0;margin:0;padding:16px;border:1px solid #ccd9e5;border-radius:10px;background:#f7fafd}
+.ob-cost-form legend{padding:0 6px;color:#254b72;font-weight:700}
+.ob-cost-work,.ob-cost-amounts{display:grid;gap:14px}
+.ob-cost-work{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.ob-cost-amounts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ob-cost-form label{display:grid;align-content:start;gap:5px;min-width:0;color:#263f57;font-weight:650;font-size:.88rem}
+.ob-cost-form input,.ob-cost-form select,.ob-cost-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid #aebfd1;border-radius:6px;background:#fff;color:#1d3145;font:inherit;font-weight:400}
+.ob-cost-form label small{color:#4a6075;font-weight:400}
+.ob-cost-form textarea{min-height:80px;resize:vertical}
+.ob-cost-submit{display:flex;justify-content:flex-end}
+@media(max-width:660px){.ob-cost-work,.ob-cost-amounts{grid-template-columns:minmax(0,1fr)}.ob-cost-submit>.primary{width:100%}}

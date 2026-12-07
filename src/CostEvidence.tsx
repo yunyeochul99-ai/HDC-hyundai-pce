@@ -42,16 +42,23 @@ export function CostEvidence({records,start,end,today,isOwner,onRecord}:{records
   </article>
   <details className="ob-disclosure ob-cost-tools"><summary>비용 근거·등록</summary>
   {loading?<p role="status">비용 근거 조회 중</p>:!error&&!shown.length&&<p>이 기간에 확인한 비용 비교가 없습니다.</p>}
-  <p>같은 범위·물량의 실제 비용을 비교하고 실행비를 차감합니다. 건별 금액은 합산하지 않습니다.</p>
+  <p className="footnote">같은 범위와 물량의 개선 전후 비용에서 일회 실행비를 차감합니다.</p>
   {shown.map(r=><div key={r.id}><button className="text-btn" type="button" onClick={()=>onRecord(r.record_id)}>{eligible.find(e=>e.id===r.record_id)?.title} ↗</button><p><b>{fmt(net(r))}</b> · {won(r.before_won)} → {won(r.after_won)} · 실행비 {won(r.implementation_won)}</p><p>{r.verified_on} · {r.basis} · {r.evidence}</p></div>)}
-  <button className="secondary" type="button" onClick={()=>setOpen(!open)}>{open?'입력 닫기':'검증 비용 근거 등록'}</button>
-  {open&&<form onSubmit={save}><fieldset disabled={busy}><legend>실제 비용 비교 · 공장장 확인</legend>
-   <label>완료 작업<select required value={id} onChange={e=>choose(e.target.value)}><option value="">선택</option>{eligible.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
-   <label>확인일<input type="date" required max={today} value={draft.date} onChange={e=>patch('date',e.target.value)}/></label>
-   {([['before','개선 전 실제 비용 (원)'],['after','개선 후 실제 비용 (원, 실행비 제외)'],['implementation','일회 실행비 (원, 없으면 0)']] as const).map(([k,t])=><label key={k}>{t}<input type="number" required min={0} max={1000000000000} step={1} value={draft[k]} onChange={e=>patch(k,e.target.value)}/></label>)}
-   <label>비교 범위·동일 물량·기간<input required minLength={10} maxLength={300} value={draft.basis} onChange={e=>patch('basis',e.target.value)}/></label>
-   <label>확인 근거 (전후 전표·원장 번호 등)<textarea required minLength={10} maxLength={500} value={draft.proof} onChange={e=>patch('proof',e.target.value)}/></label>
-   <button type="submit" className="primary">{busy?'저장 중…':'비용 근거 서버에 저장'}</button>
+  <button className="secondary" type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'입력 닫기':'검증 비용 근거 등록'}</button>
+  {open&&<form className="ob-cost-form" onSubmit={save}><fieldset disabled={busy}><legend>실제 비용 비교 · 공장장 확인</legend>
+   <div className="ob-cost-work">
+    <label>완료 작업<select required value={id} onChange={e=>choose(e.target.value)}><option value="">완료 작업 선택</option>{eligible.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
+    <label>확인일<input type="date" required max={today} value={draft.date} onChange={e=>patch('date',e.target.value)}/></label>
+   </div>
+   <div className="ob-cost-amounts">
+    {([['before','개선 전 실제 비용 (원)'],['after','개선 후 실제 비용 (원)','일회 실행비 제외'],['implementation','일회 실행비 (원)','발생 비용이 없으면 0']] as const).map(([key,label,hint])=><label key={key}>{label}
+     <input type="number" required min={0} max={1000000000000} step={1} value={draft[key]} onChange={e=>patch(key,e.target.value)}/>
+     {hint&&<small>{hint}</small>}
+    </label>)}
+   </div>
+   <label>비교 범위·물량·기간<input required minLength={10} maxLength={300} value={draft.basis} onChange={e=>patch('basis',e.target.value)}/></label>
+   <label>확인 근거<textarea placeholder="개선 전후 전표·원장 번호 등" required minLength={10} maxLength={500} value={draft.proof} onChange={e=>patch('proof',e.target.value)}/></label>
+   <div className="ob-cost-submit"><button type="submit" className="primary">{busy?'저장 중…':'비용 근거 저장'}</button></div>
   </fieldset></form>}
   {error&&<p role="status">{error}</p>}
   </details>
