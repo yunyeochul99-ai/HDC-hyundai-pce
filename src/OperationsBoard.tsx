@@ -20,6 +20,18 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const emergencyTab=useRef<HTMLButtonElement>(null);
  const board=buildOperations(records,plans,today,range);
  const emergency=board.emergencyRepairs;
+ const now=Date.now();
+ const stopped=records.filter(record=>{
+  const start=record.planning?.downtimeStartAt;
+  return record.type==='workorder'&&!!start&&Date.parse(start+'+09:00')<=now&&!record.planning?.downtimeEndAt;
+ });
+ const stoppedIds=new Set(stopped.map(record=>record.id));
+ const impactReported=board.focus.map(({record})=>record)
+  .filter(record=>record.planning?.productionImpact&&!stoppedIds.has(record.id));
+ const recovery=board.recheck.filter(record=>{
+  const day=record.planning?.actualEndAt?.slice(0,10)||'';
+  return day>=board.start&&day<=board.end;
+ });
  const legal=board.periodic.filter(plan=>plan.source==='법정 검사');
  const preventive=board.periodic.filter(plan=>plan.source==='예방정비');
  const changes=board.cm.filter(x=>x.metric.saved!==0);
@@ -52,6 +64,13 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    <div className="ob-head"><div><h2>경영성과 및 운영 리스크</h2>
     <p className="ob-period">{board.start} ~ {board.end}</p></div>
    </div>
+   <section className="ob-priority-section" aria-labelledby="ob-production-now">
+   <h3 id="ob-production-now">현재 생산 영향</h3>
+   {stopped.length?stopped.map(record=>task(record,<><b>설비 정지 · 재가동 기록 없음</b><small>정지 {record.planning?.downtimeStartAt?.replace('T',' ')}</small></>))
+    :<p className="ob-empty">정지 시작 이후 재가동 기록이 없는 작업은 없습니다.</p>}
+   {impactReported.length>0&&<details className="ob-disclosure"><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
+    {impactReported.map(record=>task(record,workStep(record)))}
+   </details>}
    <div className="ob-cards">
     <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong>
      {emergency.slice(0,2).map(record=><button key={record.id} type="button" className="ob-urgent-record" onClick={()=>onRecord(record.id)}>
@@ -63,6 +82,19 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      {!emergency.length&&<p>미완료 긴급 수리 없음</p>}
      <a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>정지 시 손실 추정 ↗</a>
     </article>
+   </div>
+   </section>
+   <section className="ob-priority-section" aria-labelledby="ob-recovery-check">
+   <h3 id="ob-recovery-check">수리 후 확인이 남은 작업</h3>
+   {recovery.length?recovery.map(record=>{
+    const plan=record.planning;
+    const missing=[
+     !plan?.safetyChecked&&'안전 확인',!plan?.functionChecked&&'기능 시험',
+     !plan?.qualityChecked&&'품질 확인',!plan?.productionHandedOver&&'생산 인계',
+    ].filter(Boolean);
+    return task(record,<><b>수리 완료 · 후속 확인</b><small>{missing.length?`${missing.join(' · ')} 미기록`:'동일 부품 반복 이력 확인'}</small></>);
+   }):<p className="ob-empty">선택 기간에 후속 확인이 필요한 완료 작업이 없습니다.</p>}
+   <div className="ob-cards">
     <article className="ob-metric"><small>완료 작업 근거 보완</small>
      <div className="ob-evidence-counts" role="group" aria-label="완료 작업 조회 범위">
       <button type="button" aria-pressed={evidenceView==='missing'} onClick={()=>setEvidenceView('missing')}>보완 필요 {lackingEvidence.length}건</button>
@@ -77,7 +109,11 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
       </button>;
      })}
     </article>
-    <HistoricalLossCard/>
+   </div>
+   </section>
+   <section className="ob-priority-section" aria-labelledby="ob-verified-effects">
+   <h3 id="ob-verified-effects">근거가 검증된 시간·비용 효과</h3>
+   <div className="ob-cards">
     <CostEvidence records={records} start={board.start} end={board.end} today={today} isOwner={isOwner} onRecord={onRecord}/>
     {changes.length>0&&<article className="ob-metric realized"><small>작업시간 개선 추이</small><strong>{positive>0?positive+'건 단축':changes.length+'건 증가'}</strong>{positive>0&&changes.length>positive&&<p>{changes.length-positive}건은 증가</p>}</article>}
     {waitChanges.length>0&&<article className="ob-metric realized"><small>대기시간 전후 비교</small><strong>{waitChanges.length}건 비교</strong><p>{waitChanges.slice(0,2).map(x=>timeChange(x.waiting!.saved)).join(' · ')}{waitChanges.length>2?' 외':''}</p></article>}
@@ -90,7 +126,8 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     {waitChanges.length>0&&<div className="ob-evidence"><h3>대기시간</h3>{waitChanges.slice(0,3).map(x=>task(x.record,<b>{num(x.waiting!.before)} → {num(x.waiting!.after)}분 · {timeChange(x.waiting!.saved)}</b>))}</div>}
     <button className="text-btn" type="button" onClick={()=>onGo('cm')}>개량보전 전후 비교 ↗</button>
    </details>
-   <details className="ob-disclosure ob-loss" id="loss-case"><summary>생산 중단 시 예상 손실 · 기존 비교 자료</summary>{costCase}</details>
+   </section>
+   <details className="ob-disclosure ob-loss" id="loss-case"><summary>과거 생산 차질 비용과 예상 손실</summary><HistoricalLossCard/>{costCase}</details>
   </section>
   <section className="card ob-daily" aria-label="오늘 설비보전 업무">
    <h2>오늘 할 일</h2>
