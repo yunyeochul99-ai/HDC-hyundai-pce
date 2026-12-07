@@ -16,6 +16,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const [range,setRange]=useState<Horizon>('month');
  const [view,setView]=useState<'focus'|'periodic'|'statutory'|'recheck'|'emergency'>('focus');
  const [expanded,setExpanded]=useState(false);
+ const [evidenceView,setEvidenceView]=useState<'missing'|'all'>('missing');
  const emergencyTab=useRef<HTMLButtonElement>(null);
  const board=buildOperations(records,plans,today,range);
  const emergency=board.emergencyRepairs;
@@ -29,13 +30,15 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
   const date=r.planning?.actualEndAt?.slice(0,10)||r.date;
   return date>=board.start&&date<=board.end&&date<=today;
  });
- const lackingEvidence=completed.map(record=>{
+ const completedEvidence=completed.map(record=>{
   const plan=record.planning;
   const missingCost=plan?.actualCost==null;
   const missingDowntime=workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'')===null;
   const field=missingCost?'actualCost':plan?.downtimeStartAt?'downtimeEndAt':'downtimeStartAt';
   return {record,missingCost,missingDowntime,field} as const;
- }).filter(row=>row.missingCost||row.missingDowntime);
+ });
+ const lackingEvidence=completedEvidence.filter(row=>row.missingCost||row.missingDowntime);
+ const visibleEvidence=evidenceView==='all'?completedEvidence:lackingEvidence;
  const task=(r:OpsRecord,more:ReactNode)=><button type="button" className="ob-line" key={r.id} onClick={()=>onRecord(r.id)}>
   <span><strong>{r.title}</strong><small>{r.equipmentName||'설비 미등록'} · {r.assignee||'담당 미지정'} · {r.dueDate||'기한 미지정'}</small></span>
   <span>{more}<small>근거 기록 열기 ↗</small></span>
@@ -60,12 +63,19 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      {!emergency.length&&<p>미완료 긴급 수리 없음</p>}
      <a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>정지 시 손실 추정 ↗</a>
     </article>
-    <article className="ob-metric"><small>완료 작업 근거 보완</small><strong>{completed.length?`${lackingEvidence.length}/${completed.length}건`:'집계할 완료 기록 없음'}</strong>
-     {completed.length>0&&!lackingEvidence.length&&<p>보완이 필요한 작업이 없습니다.</p>}
-     {lackingEvidence.map(({record,missingCost,missingDowntime,field})=><button key={record.id} type="button" className="ob-urgent-record" onClick={()=>isOwner?onEvidenceEdit(record.id,field):onRecord(record.id)}>
-      <b>{record.title}</b><small>{[missingCost&&'실제 비용',missingDowntime&&'설비 정지·재가동 시각'].filter(Boolean).join(' · ')} 미기록</small>
-      <small>{isOwner?'근거 입력 ↗':'기록 보기 ↗'}</small>
-     </button>)}
+    <article className="ob-metric"><small>완료 작업 근거 보완</small>
+     <div className="ob-evidence-counts" role="group" aria-label="완료 작업 조회 범위">
+      <button type="button" aria-pressed={evidenceView==='missing'} onClick={()=>setEvidenceView('missing')}>보완 필요 {lackingEvidence.length}건</button>
+      <button type="button" aria-pressed={evidenceView==='all'} onClick={()=>setEvidenceView('all')}>전체 완료 {completed.length}건</button>
+     </div>
+     {!visibleEvidence.length&&<p>{evidenceView==='all'?'이 기간에 완료 기록이 없습니다.':'보완이 필요한 작업이 없습니다.'}</p>}
+     {visibleEvidence.map(({record,missingCost,missingDowntime,field})=>{
+      const missing=[missingCost&&'실제 비용',missingDowntime&&'설비 정지·재가동 시각'].filter(Boolean).join(' · ');
+      return <button key={record.id} type="button" className="ob-urgent-record" onClick={()=>missing&&isOwner?onEvidenceEdit(record.id,field):onRecord(record.id)}>
+       <b>{record.title}</b><small>{missing?`${missing} 미기록`:'비용·정지시간 기록 있음'}</small>
+       <small>{missing&&isOwner?'근거 입력 ↗':'기록 보기 ↗'}</small>
+      </button>;
+     })}
     </article>
     <HistoricalLossCard/>
     <CostEvidence records={records} start={board.start} end={board.end} today={today} isOwner={isOwner} onRecord={onRecord}/>
