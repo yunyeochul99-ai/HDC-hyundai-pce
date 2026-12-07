@@ -43,12 +43,12 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <p className="ob-period">{board.start} ~ {board.end}</p></div>
    </div>
    <div className="ob-cards">
+    <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong><p>접수된 긴급 수리 기준</p><a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>정지 시 손실 추정 ↗</a></article>
+    <article className="ob-metric"><small>완료 작업 근거 보완</small><strong>{completed.length?`${lackingEvidence.length}/${completed.length}건`:'집계할 완료 기록 없음'}</strong><p>실제 수리비 또는 설비 정지시간 미기록</p><button type="button" className="text-btn" onClick={()=>onGo('completion')}>완료 기록 확인 ↗</button></article>
     <HistoricalLossCard/>
     <CostEvidence records={records} start={board.start} end={board.end} today={today} isOwner={isOwner} onRecord={onRecord}/>
     {changes.length>0&&<article className="ob-metric realized"><small>작업시간 개선 추이</small><strong>{positive>0?positive+'건 단축':changes.length+'건 증가'}</strong>{positive>0&&changes.length>positive&&<p>{changes.length-positive}건은 증가</p>}</article>}
     {waitChanges.length>0&&<article className="ob-metric realized"><small>대기시간 전후 비교</small><strong>{waitChanges.length}건 비교</strong><p>{waitChanges.slice(0,2).map(x=>timeChange(x.waiting!.saved)).join(' · ')}{waitChanges.length>2?' 외':''}</p></article>}
-    <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong><p>접수된 긴급 수리 기준</p><a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>정지 시 손실 추정 ↗</a></article>
-    <article className="ob-metric"><small>완료 작업 근거 보완</small><strong>{completed.length?`${lackingEvidence.length}/${completed.length}건`:'집계할 완료 기록 없음'}</strong><p>실제 수리비 또는 설비 정지시간 미기록</p><button type="button" className="text-btn" onClick={()=>onGo('completion')}>완료 기록 확인 ↗</button></article>
    </div>
    <details className="ob-disclosure"><summary>작업·대기시간 근거</summary>
     {largestWait&&task(largestWait.record,<strong>대기 {num(largestWait.metric.minutes)}분 · {workStep(largestWait.record)}</strong>)}
