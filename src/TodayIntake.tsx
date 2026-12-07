@@ -1,6 +1,7 @@
 import type {InspectionRequest} from './inspection-hub';
 import type {FlowEvent} from './workflow';
 import {matchesEquipmentSearch} from './equipment-options';
+import './today-intake.css';
 
 export type IntakeWork={id:string;title:string;equipmentName:string;assignee:string;status:string;createdAt?:string};
 type Entry={id:string;at:string;label:string;title:string;equipment?:string;assignee:string;status:string;detailId?:string};
@@ -32,12 +33,23 @@ export default function TodayIntake({requests,work,workflow,search,equipmentName
   .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
  const completed=entries.filter(r=>r.status==='점검 완료'||r.status==='수리 완료').length;
 
- return <section className="card facility-review" aria-label="오늘 접수 현황">
-  <h2>오늘 접수 현황 <span className="number-pill">{entries.length}건</span></h2>
-  <p className="footnote">{today} · 한국시간 · 완료 {completed}건 · 미완료 {entries.length-completed}건</p>
-  {entries.length?entries.map(r=><div className="hub-request" key={r.id}>
-   <div><b>{r.title}</b> <span className={r.status.endsWith('완료')?'tag green':'tag blue'}>{r.status}</span><small>{timeFormat.format(new Date(r.at))} 등록 · {r.label}{r.assignee?' · 담당 '+r.assignee:''}</small></div>
-   {r.detailId&&<button type="button" className="secondary" onClick={()=>onOpen(r.detailId!)}>기록 보기</button>}
-  </div>):<p className="footnote">{search.trim()?'검색 조건에 맞는 오늘 접수 기록이 없습니다.':'오늘 등록된 접수 기록이 없습니다.'}</p>}
+ return <section className="today-intake" aria-label="오늘 접수 현황">
+  <header className="today-intake-heading">
+   <h2>오늘 접수 현황 <span>{entries.length}건</span></h2>
+   <div className="today-intake-summary">
+    <time dateTime={today}>{today} · 한국시간</time>
+    <span className="today-intake-status complete">완료 {completed}건</span>
+    <span className="today-intake-status pending">미완료 {entries.length-completed}건</span>
+   </div>
+  </header>
+  <div className="today-intake-list">
+   {entries.length?entries.map(r=><div className="today-intake-row" key={r.id}>
+    <div>
+     <div className="today-intake-title"><b>{r.title}</b><span className={`today-intake-status ${r.status.endsWith('완료')?'complete':'pending'}`}>{r.status}</span></div>
+     <small>{timeFormat.format(new Date(r.at))} 등록 · {r.label}{r.assignee?' · 담당 '+r.assignee:''}</small>
+    </div>
+    {r.detailId&&<button type="button" className="secondary" onClick={()=>onOpen(r.detailId!)}>기록 보기</button>}
+   </div>):<p>{search.trim()?'검색 조건에 맞는 오늘 접수 기록이 없습니다.':'오늘 등록된 접수 기록이 없습니다.'}</p>}
+  </div>
  </section>;
 }
