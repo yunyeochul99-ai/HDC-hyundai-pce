@@ -68,7 +68,7 @@ export default function DailyTeamInterviews(){
    if(Object.keys(edits).length&&!window.confirm('저장하지 않은 입력을 버리고 점검일을 바꿀까요?'))return;
    setState(null);setDay(event.target.value);setEdits({});setChosen([]);setError('');setNotice('');
   }}/></label>
-  {writable&&<button type="button" className="primary" disabled={busy||!chosen.length} onClick={()=>void save(chosen,true)}>선택 {chosen.length}건 이상 없음으로 일괄 완료</button>}
+  {writable&&<button type="button" className="primary" disabled={busy||!chosen.length} onClick={()=>void save(chosen,true)}>선택 {chosen.length}건 이상 없음 일괄 기록·완료</button>}
   {error&&<p role="alert" className="error-msg">{error}</p>}
   {notice&&<p role="status">{notice}</p>}
   {duties.map(duty=>{
@@ -95,7 +95,7 @@ export default function DailyTeamInterviews(){
     {canEdit&&<>
      <label><input type="checkbox" checked={chosen.includes(duty.id)} disabled={abnormal||!value.assignee.trim()} onChange={e=>setChosen(old=>e.target.checked?[...old,duty.id]:old.filter(id=>id!==duty.id))}/> 인터뷰 확인 · 이상 없음</label>
      <div className="button-row"><button type="button" className="secondary" disabled={!value.assignee.trim()} onClick={()=>void save([duty.id],false)}>담당·메모 저장</button>
-      <button type="button" className="primary" disabled={!value.assignee.trim()||(!abnormal&&!chosen.includes(duty.id))} onClick={()=>void save([duty.id],true)}>이 역할 점검 완료</button></div>
+      <button type="button" className="primary" disabled={!value.assignee.trim()} onClick={()=>void save([duty.id],true)}>{abnormal?'이상 내용 기록·완료':'이상 없음 기록·완료'}</button></div>
     </>}
    </fieldset>;
   })}
