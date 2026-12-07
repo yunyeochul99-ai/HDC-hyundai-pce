@@ -31,7 +31,10 @@ export function PlanFields({value,onChange,isAdmin,policy,status='접수',mode='
   <label className="planning-note">검토·승인 근거<textarea data-save-field="approvalNote" value={p.approvalNote} maxLength={2000} disabled={!isAdmin&&['승인','반려'].includes(p.approval)} onChange={e=>change('approvalNote',e.target.value)} placeholder="작업 분할, 생산 협의, 견적·수리/교체 비교, 필요한 부품과 외주 검토"/></label><p className="planning-help">승인·반려는 관리자만 저장할 수 있습니다. 승인 후 계획이 변경되면 재검토하며, 작업 승인은 현장 작업허가를 대신하지 않습니다.</p></section>
   {mode!=='planning'&&<>  <div className="planning-section-head"><h3><ShieldCheck size={17}/>실행·복구 확인</h3><span className="facility-review-label">시설팀 확인</span></div><div className="planning-checks">{([['safetyChecked','작업 전 현장 안전절차 확인'],['functionChecked','복구 후 기능 시험 확인'],['qualityChecked','제품 품질 요구사항 확인'],['productionHandedOver','생산 담당자 인계 확인']] as const).map(([key,label])=><label key={key}><input data-save-field={key} type="checkbox" checked={p[key]} onChange={e=>change(key,e.target.checked)}/>{label}</label>)}</div><p className="planning-help">완료 처리에는 위 확인과 실제 시간·비용 입력이 필요합니다. 비용이 없으면 0원을 명시합니다.</p>
 </>}
-  {mode!=='planning'&&['고장수리','긴급사후보전'].includes(p.category)&&<FailureResultFields value={p} onChange={onChange}/>}
+  {mode!=='planning'&&(['고장수리','긴급사후보전'].includes(p.category)?<FailureResultFields value={p} onChange={onChange}/>:<div className="form-grid">
+   <label>실제 설비 정지 시작<input data-save-field="downtimeStartAt" type="datetime-local" value={p.downtimeStartAt||''} onChange={e=>change('downtimeStartAt',e.target.value)}/></label>
+   <label>생산 재가동 확인 시각<input data-save-field="downtimeEndAt" type="datetime-local" value={p.downtimeEndAt||''} onChange={e=>change('downtimeEndAt',e.target.value)}/></label>
+  </div>)}
   {a.warnings.length>0&&<ul className="planning-warnings">{a.warnings.filter(w=>mode!=='planning'||!w.includes('정비 시작·종료 시각')).map(w=><li key={w}><TriangleAlert size={14}/>{w}</li>)}</ul>}{a.errors.length>0&&<div className="planning-errors" role="status"><b>저장 전 확인</b><ul>{a.errors.map(e=><li key={e}>{e}</li>)}</ul></div>}
  </section>;
 }

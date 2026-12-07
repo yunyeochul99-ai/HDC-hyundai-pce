@@ -8,9 +8,10 @@ const num=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 const timeChange=(n:number)=>n>0?num(n)+'분 단축':n<0?num(-n)+'분 증가':'변화 없음';
 const ranges={week:'이번 주',month:'이번 달',year:'올해',nextYear:'내년'} as const;
 
-export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterActions,onIntake}:{
+export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterActions,onIntake,onEvidenceEdit}:{
  records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string)=>void;onPlan:(id:string)=>void;
  onGo:(tab:string)=>void;onIntake:(view:'오늘 예방점검'|'이상 접수')=>void;costCase:ReactNode;isOwner:boolean;afterActions?:ReactNode;
+ onEvidenceEdit:(id:string,field:'actualCost'|'downtimeStartAt'|'downtimeEndAt')=>void;
 }){
  const [range,setRange]=useState<Horizon>('month');
  const [view,setView]=useState<'focus'|'periodic'|'statutory'|'recheck'|'emergency'>('focus');
@@ -28,8 +29,13 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
   const date=r.planning?.actualEndAt?.slice(0,10)||r.date;
   return date>=board.start&&date<=board.end&&date<=today;
  });
- const lackingEvidence=completed.filter(({planning})=>
-  planning?.actualCost==null||workIntervalMinutes(planning?.downtimeStartAt||'',planning?.downtimeEndAt||'')===null);
+ const lackingEvidence=completed.map(record=>{
+  const plan=record.planning;
+  const missingCost=plan?.actualCost==null;
+  const missingDowntime=workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'')===null;
+  const field=missingCost?'actualCost':plan?.downtimeStartAt?'downtimeEndAt':'downtimeStartAt';
+  return {record,missingCost,missingDowntime,field} as const;
+ }).filter(row=>row.missingCost||row.missingDowntime);
  const task=(r:OpsRecord,more:ReactNode)=><button type="button" className="ob-line" key={r.id} onClick={()=>onRecord(r.id)}>
   <span><strong>{r.title}</strong><small>{r.equipmentName||'설비 미등록'} · {r.assignee||'담당 미지정'} · {r.dueDate||'기한 미지정'}</small></span>
   <span>{more}<small>근거 기록 열기 ↗</small></span>
@@ -54,7 +60,13 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      {!emergency.length&&<p>미완료 긴급 수리 없음</p>}
      <a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>정지 시 손실 추정 ↗</a>
     </article>
-    <article className="ob-metric"><small>완료 작업 근거 보완</small><strong>{completed.length?`${lackingEvidence.length}/${completed.length}건`:'집계할 완료 기록 없음'}</strong><p>실제 수리비 또는 설비 정지시간 미기록</p><button type="button" className="text-btn" onClick={()=>onGo('completion')}>완료 기록 확인 ↗</button></article>
+    <article className="ob-metric"><small>완료 작업 근거 보완</small><strong>{completed.length?`${lackingEvidence.length}/${completed.length}건`:'집계할 완료 기록 없음'}</strong>
+     {completed.length>0&&!lackingEvidence.length&&<p>보완이 필요한 작업이 없습니다.</p>}
+     {lackingEvidence.map(({record,missingCost,missingDowntime,field})=><button key={record.id} type="button" className="ob-urgent-record" onClick={()=>isOwner?onEvidenceEdit(record.id,field):onRecord(record.id)}>
+      <b>{record.title}</b><small>{[missingCost&&'실제 비용',missingDowntime&&'설비 정지·재가동 시각'].filter(Boolean).join(' · ')} 미기록</small>
+      <small>{isOwner?'근거 입력 ↗':'기록 보기 ↗'}</small>
+     </button>)}
+    </article>
     <HistoricalLossCard/>
     <CostEvidence records={records} start={board.start} end={board.end} today={today} isOwner={isOwner} onRecord={onRecord}/>
     {changes.length>0&&<article className="ob-metric realized"><small>작업시간 개선 추이</small><strong>{positive>0?positive+'건 단축':changes.length+'건 증가'}</strong>{positive>0&&changes.length>positive&&<p>{changes.length-positive}건은 증가</p>}</article>}
