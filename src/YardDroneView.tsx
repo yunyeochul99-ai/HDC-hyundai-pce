@@ -17,7 +17,10 @@ async function loadYardView(signal:AbortSignal):Promise<Blob>{
  if(hash!==SHA256)throw Error('3D 자료 확인에 실패해 열지 않았습니다.');
  const html=await new Response(data.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  if(html.byteLength!==56195155)throw Error('3D 자료를 읽지 못했습니다.');
- return new Blob([html],{type:'text/html;charset=utf-8'});
+ const labeledHtml=new TextDecoder().decode(html)
+  .replace(/주[ \t\u00a0]*야적장/g,'1야적장')
+  .replace(/별도[ \t\u00a0]*야적장/g,'2야적장');
+ return new Blob([labeledHtml],{type:'text/html;charset=utf-8'});
 }
 
 export default function YardDroneView(){
