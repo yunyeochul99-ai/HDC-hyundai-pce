@@ -8,7 +8,8 @@ const SHA256='394b291846681d0ab7802eb9699792c906933b770e3424979a19f99c74ac88d4';
 
 async function loadYardView(signal:AbortSignal):Promise<Blob>{
  if(typeof DecompressionStream!=='function'||!globalThis.crypto?.subtle)throw Error('Edge 또는 Chrome 최신 버전에서 열어 주세요.');
- const {data,error}=await supabase.storage.from(BUCKET).download(FILE,{}, {signal});
+ const {data,error}=await supabase.storage.from(BUCKET).download(FILE);
+ if(signal.aborted)throw new DOMException('Aborted','AbortError');
  if(error||!data)throw Error('3D 자료를 불러오지 못했습니다. 로그인과 연결 상태를 확인한 뒤 다시 시도하세요.');
  if(data.size!==BYTES)throw Error('3D 자료 크기가 맞지 않아 열지 않았습니다.');
  const digest=await crypto.subtle.digest('SHA-256',await data.arrayBuffer());
