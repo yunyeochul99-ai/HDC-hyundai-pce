@@ -89,8 +89,8 @@ export default function DailyTeamInterviews({followUp}:{followUp:InterviewFollow
  if(state&&!state.allowed)return null;
  if(!state)return error?<p role="alert">{error}</p>:null;
  const writable=state.day===state.today&&new Date(state.today+'T00:00:00Z').getUTCDay()!==0;
- return <section className="card facility-review" aria-label="기전팀 일일 인터뷰 점검">
-  <h3>기전팀 일일 인터뷰 점검 <span className="number-pill">{state.rows.filter(row=>row.completed_at).length}/{duties.length}</span></h3>
+ return <details className="card facility-review daily-interview-disclosure">
+  <summary>기전팀 일일 인터뷰 점검 <span className="number-pill">{state.rows.filter(row=>row.completed_at).length}/{duties.length}</span></summary>
   <p>기본 담당자가 자동으로 입력됩니다. 담당자가 달라지면 해당 날짜의 이름을 바꿔 저장하세요. 인터뷰를 마친 정상 항목은 선택해 일괄 완료할 수 있습니다.</p>
   <label>인터뷰 점검일 <input type="date" value={day||state.day} max={state.today} disabled={busy} onChange={event=>{
    if(Object.keys(edits).length&&!window.confirm('저장하지 않은 입력을 버리고 점검일을 바꿀까요?'))return;
@@ -146,5 +146,5 @@ export default function DailyTeamInterviews({followUp}:{followUp:InterviewFollow
     </>}
    </fieldset>;
   })}
- </section>;
+ </details>;
 }
