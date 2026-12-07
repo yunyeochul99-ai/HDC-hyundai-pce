@@ -1,3 +1,4 @@
+import {validWorkTimestamp} from './work-timestamp';
 import { readableError, supabase } from './backend';
 
 export type WorkPlan = {
@@ -77,7 +78,7 @@ export function normalizePlan(input: unknown): WorkPlan {
   };
 }
 
-export function validWorkTimestamp(value:string){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return false;const d=new Date(value+'+09:00');return Number.isFinite(d.getTime())&&new Date(d.getTime()+9*3600000).toISOString().slice(0,16)===value;}
+export {validWorkTimestamp};
 export function workIntervalMinutes(start:string,end:string){return validWorkTimestamp(start)&&validWorkTimestamp(end)?(Date.parse(end+'+09:00')-Date.parse(start+'+09:00'))/60000:null;}
 
 export type PlanAssessment = {
