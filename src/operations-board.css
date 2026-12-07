@@ -54,3 +54,5 @@
 
 .ob-action .ob-emergency-tab { color: #a31329; border-color: #e8aab4; }
 .ob-action .ob-emergency-tab[aria-pressed="true"] { color: white; background: #a31329; border-color: #a31329; }
+
+.ob-daily h2{margin:0}.ob-daily .button-row{margin:0}.ob-executive .ob-cards>.ob-metric{flex-basis:180px}

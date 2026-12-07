@@ -58,6 +58,16 @@ function ConfidentialImpactPlaceholder({status}:{status:string}){
  return <section className="card cm-panel" aria-label="대외비 비용"><h2>설비 정지 손해 <span className="tag red confidential-cost-label">대외비</span></h2>
  <p>{status==='loading'?'열람 권한 확인 중…':status==='error'?'비용 자료를 확인할 수 없습니다.':'•••• · 대외비 금액 가림'}</p></section>;
 }
+export function HistoricalLossCard(){
+ const {value,status}=useConfidentialImpact();
+ const amount=value&&value.volume>0?Math.round(value.external-value.internal).toLocaleString('ko-KR')+'원':null;
+ return <article className="ob-metric risk">
+  <small>과거 생산 차질 추가 비용 · 대외비</small>
+  <strong>{amount??(status==='loading'?'조회 중':status==='error'?'조회 불가':'금액 가림')}</strong>
+  <p>{amount&&value?`B/P 외부 레미콘 · ${value.period}`:'배치플랜트 외부 생산 사례'}</p>
+ </article>;
+}
+
 export function CostImpactSummary({initial,onEvidence,onDraft}:{initial?:PreventiveDiagnosisData;onEvidence:()=>void;onDraft:(guide:DataGuide,note:string)=>void}){
  const section=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
  const [quantities,setQuantities]=useState<Record<string,string>>({});

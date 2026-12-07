@@ -36,10 +36,10 @@ export function CostEvidence({records,start,end,today,isOwner,onRecord}:{records
  }
  if(!isOwner)return null;
  return <>
-  {!!shown.length&&<article className="ob-metric realized"><small>실제 비용 전후 비교</small>
-   <strong>{fmt(net(shown[0]))}</strong>
-   <p>최근 확인 1건 · 기간 내 절감 {shown.filter(r=>net(r)>0).length}건</p>
-  </article>}
+  <article className="ob-metric realized"><small>검증된 비용 개선</small>
+   <strong>{loading?'조회 중':error?'조회 불가':shown.length?fmt(net(shown[0])):'검증 자료 대기'}</strong>
+   <p>{shown.length?`최근 확인 1건 · 기간 내 절감 ${shown.filter(r=>net(r)>0).length}건`:'같은 작업의 개선 전후 비용과 실행비 필요'}</p>
+  </article>
   <details className="ob-disclosure ob-cost-tools"><summary>비용 근거·등록</summary>
   {loading?<p role="status">비용 근거 조회 중</p>:!error&&!shown.length&&<p>이 기간에 확인한 비용 비교가 없습니다.</p>}
   <p>같은 범위·물량의 실제 비용을 비교하고 실행비를 차감합니다. 건별 금액은 합산하지 않습니다.</p>
