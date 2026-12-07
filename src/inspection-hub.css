@@ -27,3 +27,16 @@
 .daily-interview-disclosure>summary{display:list-item;cursor:pointer;color:#173f6b;font-size:1rem;font-weight:700;padding:5px 0}
 .daily-interview-disclosure>summary::marker{color:#245989}
 .daily-interview-disclosure[open]>summary{margin-bottom:12px}
+
+.hub-today-tabs {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid #c8dbf0;
+  border-radius: 9px;
+  background: #edf5ff;
+}
+.hub-tabs:has(> .hub-today-tabs) { align-items: center; }
