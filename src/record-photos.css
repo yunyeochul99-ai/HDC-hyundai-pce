@@ -8,3 +8,4 @@
 .auth-card.csv-photo-viewer{max-width:800px;width:100%;box-sizing:border-box}.csv-photo-viewer img{max-width:100%;height:auto;max-height:65vh;object-fit:contain}.csv-photo-viewer>a,.csv-photo-viewer>div{max-width:100%}.csv-photo-viewer p{overflow-wrap:anywhere}
 
 .csv-photo-viewer>.brand-logo{width:220px;height:auto;max-height:none;margin:0 0 20px}.csv-photo-viewer img:not(.brand-logo){display:block;width:auto;max-width:100%;height:auto;max-height:55vh;margin:12px auto}
+.photo-append-inputs{border:0;padding:0;margin:0;min-width:0}
