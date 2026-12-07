@@ -56,3 +56,6 @@
 .ob-action .ob-emergency-tab[aria-pressed="true"] { color: white; background: #a31329; border-color: #a31329; }
 
 .ob-daily h2{margin:0}.ob-daily .button-row{margin:0}.ob-executive .ob-cards>.ob-metric{flex-basis:180px}
+.ob-metric .ob-urgent-record{width:100%;margin:3px 0;text-align:left;padding:8px;border:1px solid #e5c58f;border-radius:8px;background:#fff;color:#66370d;overflow-wrap:anywhere}
+.ob-urgent-record:hover,.ob-urgent-record:focus-visible{background:#fff1d7;border-color:#92501a}
+.ob-urgent-record small{display:block;margin-top:3px;color:#664927}

@@ -1,6 +1,6 @@
 import {HistoricalLossCard} from './PreventiveData';
 import {CostEvidence} from './CostEvidence';
-import {useState,type ReactNode} from 'react';
+import {useRef,useState,type ReactNode} from 'react';
 import {buildOperations,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
 import './operations-board.css';
@@ -15,6 +15,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const [range,setRange]=useState<Horizon>('month');
  const [view,setView]=useState<'focus'|'periodic'|'statutory'|'recheck'|'emergency'>('focus');
  const [expanded,setExpanded]=useState(false);
+ const emergencyTab=useRef<HTMLButtonElement>(null);
  const board=buildOperations(records,plans,today,range);
  const emergency=board.emergencyRepairs;
  const legal=board.periodic.filter(plan=>plan.source==='법정 검사');
@@ -43,7 +44,16 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <p className="ob-period">{board.start} ~ {board.end}</p></div>
    </div>
    <div className="ob-cards">
-    <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong><p>접수된 긴급 수리 기준</p><a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>정지 시 손실 추정 ↗</a></article>
+    <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong>
+     {emergency.slice(0,2).map(record=><button key={record.id} type="button" className="ob-urgent-record" onClick={()=>onRecord(record.id)}>
+      <b>{record.title} ↗</b><small>{record.status} · {record.assignee||'담당 미지정'}{record.dueDate?' · 기한 '+record.dueDate:''}</small>
+     </button>)}
+     {emergency.length>2&&<button type="button" className="text-btn" onClick={()=>{
+      setView('emergency');setExpanded(true);emergencyTab.current?.focus();
+     }}>긴급 수리 {emergency.length}건 모두 보기 ↗</button>}
+     {!emergency.length&&<p>미완료 긴급 수리 없음</p>}
+     <a href="#loss-case" onClick={e=>{e.preventDefault();const target=document.getElementById('loss-case') as HTMLDetailsElement|null;if(target){target.open=true;target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}}}>정지 시 손실 추정 ↗</a>
+    </article>
     <article className="ob-metric"><small>완료 작업 근거 보완</small><strong>{completed.length?`${lackingEvidence.length}/${completed.length}건`:'집계할 완료 기록 없음'}</strong><p>실제 수리비 또는 설비 정지시간 미기록</p><button type="button" className="text-btn" onClick={()=>onGo('completion')}>완료 기록 확인 ↗</button></article>
     <HistoricalLossCard/>
     <CostEvidence records={records} start={board.start} end={board.end} today={today} isOwner={isOwner} onRecord={onRecord}/>
@@ -74,7 +84,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <button className="secondary" onClick={()=>onGo('orders')}>작업계획·승인 보기</button></div>
    <div className="filter-tabs" role="group" aria-label="점검 구분">
     <button className="ob-focus-tab" aria-pressed={view==='focus'} onClick={()=>selectView('focus')}>생산 차질 조기경보 <span>{board.earlyWarnings.length+board.unlinked.length}건</span></button>
-    <button className={'ob-emergency-tab '+(view==='emergency'?'selected':'')} aria-pressed={view==='emergency'} onClick={()=>selectView('emergency')}>긴급 수리 · 생산 병목 <span>{emergency.length}건</span></button>
+    <button ref={emergencyTab} className={'ob-emergency-tab '+(view==='emergency'?'selected':'')} aria-pressed={view==='emergency'} onClick={()=>selectView('emergency')}>긴급 수리 · 생산 병목 <span>{emergency.length}건</span></button>
     <button className={view==='periodic'?'selected':''} aria-pressed={view==='periodic'} onClick={()=>selectView('periodic')}>정기점검 <span>{preventive.length}건</span></button>
     <button className={view==='statutory'?'selected':''} aria-pressed={view==='statutory'} onClick={()=>selectView('statutory')}>법정검사 <span>{legal.length}건</span></button>
     <button className={view==='recheck'?'selected':''} aria-pressed={view==='recheck'} onClick={()=>selectView('recheck')}>정비 후 확인 <span>{board.recheck.length}건</span></button>
