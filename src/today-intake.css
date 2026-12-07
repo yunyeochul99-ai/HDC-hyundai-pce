@@ -76,3 +76,28 @@
 }
 
 .today-intake-list > p { margin: 0; padding: 8px; }
+
+.today-intake-date { margin-bottom: 10px; }
+.today-intake-date label { display: flex; align-items: center; gap: 8px; color: inherit; }
+.today-intake-date input,
+.today-intake-date button {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #b6cce5;
+  border-radius: 6px;
+  background: #fff;
+  color: #173a62;
+}
+
+.today-intake-summary button.today-intake-status {
+  min-height: 32px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.today-intake-summary button[aria-pressed="true"] {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+  text-decoration: underline;
+}
