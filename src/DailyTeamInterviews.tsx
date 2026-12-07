@@ -1,20 +1,28 @@
 import {useEffect,useState} from 'react';
 import {readableError,supabase} from './backend';
 
+const mobileEquipmentItems=[
+ ['grease','지정 급유점 그리스 주입 여부'],
+ ['clean','청소 중 확인한 외관 이상'],
+ ['brake','브레이크(정지장치) 작동 이상'],
+ ['leak','오일 누유'],
+ ['noise','이상 소음'],
+] as const;
+
 const duties=[
  {id:'bp',title:'B/P · 모래·자갈 이송',items:[
   ['area','이송 컨베이어 주변과 바닥 낙하 자재 확인'],
   ['belt','벨트 외관·이상음 확인'],
   ['recovery','낙하 자재 회수 여부와 이상 사항 확인'],
  ]},
- {id:'forklift',title:'지게차',items:[['grease','지정 급유점 그리스 주입 여부'],['noise','이상 소음'],['clean','청소 중 확인한 외관 이상']]},
- {id:'loader',title:'휠로더',items:[['grease','지정 급유점 그리스 주입 여부'],['clean','청소 중 확인한 외관 이상'],['brake','브레이크 작동 이상'],['leak','오일 누유'],['noise','이상 소음']]},
+ {id:'forklift',title:'지게차',items:mobileEquipmentItems},
+ {id:'loader',title:'휠로더',items:mobileEquipmentItems},
  {id:'boiler',title:'보일러',items:[['grease','지정 급유점 그리스 주입 여부'],['noise','이상 소음']]},
  {id:'electric',title:'전기·용접 협업',items:[['handoff','전기·크레인 고장 수리 협업 및 미조치 인계 확인']]},
  {id:'supervisor',title:'기전팀 진행 총괄',items:[['overview','당일 점검·수리 진행 및 미조치 사항 확인']]},
 ] as const;
 type Amendment={version:number;reason:string;amended_name:string;amended_at:string;previous_assignee:string;assignee:string;previous_exceptions:Record<string,string>;exceptions:Record<string,string>};
-type Row={role_code:string;assignee:string;exceptions:Record<string,string>;version:number;completed_at:string|null;recorded_name:string;amendments?:Amendment[]};
+type Row={role_code:string;assignee:string;exceptions:Record<string,string>;version:number;completed_at:string|null;recorded_name:string;mobile_checks?:boolean;amendments?:Amendment[]};
 type Inbox={allowed:false}|{allowed:true;day:string;today:string;rows:Row[];defaults?:Record<string,string>};
 type Draft={assignee:string;exceptions:Record<string,string>};
 const empty:Draft={assignee:'',exceptions:{}};
@@ -42,7 +50,7 @@ export default function DailyTeamInterviews(){
   const rows=ids.map(id=>{
    const row=state.rows.find(x=>x.role_code===id);
    const value=draft(id,row);
-   return {role:id,version:row?.version||0,assignee:value.assignee.trim(),exceptions:value.exceptions};
+   return {role:id,version:row?.version||0,assignee:value.assignee.trim(),exceptions:value.exceptions,mobile_checks:id==='forklift'};
   });
   if(!rows.length||rows.some(r=>!r.assignee||Object.values(r.exceptions).some(note=>!note.trim()))){
    setError('현장 담당자를 입력하고 선택한 이상 항목의 내용을 적으세요.');return;
@@ -97,12 +105,15 @@ export default function DailyTeamInterviews(){
    const canEdit=!busy&&(isAmending||(writable&&!row?.completed_at));
    const update=(patch:Partial<Draft>)=>setEdits(old=>({...old,[duty.id]:{...value,...patch}}));
    const abnormal=Object.keys(value.exceptions).length>0;
+   const legacyForklift=duty.id==='forklift'&&!!row?.completed_at&&!row.mobile_checks;
+   const items=legacyForklift?duty.items.filter(([key])=>key!=='brake'&&key!=='leak'):duty.items;
    return <fieldset key={duty.id} className="form-approval-confirm">
     <legend>{duty.title} · {row?.completed_at?(abnormal?'이상 있음 · 완료':'이상 없음 · 완료'):'확인 대기'}</legend>
     <label>현장 담당자<input maxLength={120} value={value.assignee} disabled={!canEdit} placeholder="인터뷰한 담당자 이름" onChange={e=>update({assignee:e.target.value})}/></label>
     {duty.id==='bp'&&<p className="footnote">회수는 정지·에너지 차단 등 사내 안전 절차를 따라야 합니다.</p>}
     {duty.id==='electric'&&<p className="footnote">전기·용접 협업 사항만 확인합니다. 수리 실행과 완료는 보전 작업에서 기록합니다.</p>}
-    {duty.items.map(([key,label])=><div key={key}>
+    {legacyForklift&&<p className="footnote">당시 점검표에는 브레이크와 오일 누유 항목이 없었습니다.</p>}
+    {items.map(([key,label])=><div key={key}>
      {canEdit?<label><input type="checkbox" checked={key in value.exceptions} onChange={e=>{
       const exceptions={...value.exceptions};
       if(e.target.checked){exceptions[key]='';setChosen(old=>old.filter(id=>id!==duty.id));}
@@ -123,7 +134,7 @@ export default function DailyTeamInterviews(){
      {row.amendments.map(a=><article key={a.version}>
       <p>{a.amended_name} · {new Date(a.amended_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} · {a.reason}</p>
       <p>수정 전 담당자 {a.previous_assignee} · 수정 후 담당자 {a.assignee}</p>
-      {duty.items.filter(([key])=>a.previous_exceptions[key]!==a.exceptions[key]).map(([key,label])=><p key={key}>{label} · 수정 전 {a.previous_exceptions[key]||'이상 없음'} · 수정 후 {a.exceptions[key]||'이상 없음'}</p>)}
+      {items.filter(([key])=>a.previous_exceptions[key]!==a.exceptions[key]).map(([key,label])=><p key={key}>{label} · 수정 전 {a.previous_exceptions[key]||'이상 없음'} · 수정 후 {a.exceptions[key]||'이상 없음'}</p>)}
      </article>)}
     </details>}
     {canEdit&&!isAmending&&<>
