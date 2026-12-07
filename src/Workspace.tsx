@@ -226,7 +226,7 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
   onCancelRepair={id=>{const record=records.find(r=>r.id===id&&r.type==='workorder'&&r.status==='접수');if(record)setArchiveSelection(record);}}
  /> }
   {tab==='safety'&&<SafetyInspections userId={userId} userName={userName} isOwner={formApproval.isOwner}/>}
-  {tab==='inspection'&&<InspectionHub onDirectRepair={()=>openForm('workorder')} initialView={inspectionEntry} interviewFollowUp={{
+  {tab==='inspection'&&<InspectionHub intakeWork={ops} onDirectRepair={()=>openForm('workorder')} initialView={inspectionEntry} interviewFollowUp={{
   openIssue:id=>{setInterviewIssueId(id);setTab('issues');},
   openWork:draft=>{
    const existing=records.find(record=>record.id===draft.id);
