@@ -261,3 +261,10 @@ button.executive-row:disabled{cursor:default}
 .detail-result-variant{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .detail-result-variant small{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
 .detail-result-variant + .detail-result-variant{border-top:1px solid #dce3ea;margin-top:6px;padding-top:6px}
+.dashboard-disclosure{min-width:0;margin:0 0 14px}
+.dashboard-disclosure>summary{display:list-item;cursor:pointer;color:#173f6b;font-weight:700;padding:9px 12px;background:#f2f7fb;border:1px solid #d6e3ed;border-radius:7px}
+.dashboard-disclosure>summary::marker{color:#245989}
+.dashboard-disclosure[open]>summary{margin-bottom:8px}
+.dashboard-disclosure>summary .number-pill{margin-left:6px}
+.dashboard-disclosure.card>summary{background:transparent;border:0;padding:0}
+@media print{.dashboard-disclosure::details-content{content-visibility:visible;display:block}.dashboard-disclosure>summary{break-after:avoid}}

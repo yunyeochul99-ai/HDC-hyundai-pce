@@ -1,3 +1,4 @@
+import DashboardDisclosure from './DashboardDisclosure';
 import SparePriceTrends from './SparePriceTrends';
 import SparePartEditor from './SparePartEditor';
 import {mergeSparePart,useSpareEdits,spareTextFields,spareNumberFields} from './spare-edits';
@@ -45,7 +46,7 @@ function SparePartsOverview({items, stockReady}:{items:SparePart[];stockReady:bo
   sources.set(item.list,group);
   summary.set(category,sources);
  }
- return <section className="card spare-parts" aria-labelledby="spare-overview-title"><div className="card-heading"><div><h2 id="spare-overview-title">예비품 현황 한눈에 보기</h2><p>전체 {items.length}항목{stockReady&&` · 실사 재고 미확인 ${items.filter(item=>item.confirmedQuantity==null).length}항목`}</p></div></div>
+ return <DashboardDisclosure label="예비품 현황 한눈에 보기"><section className="card spare-parts" aria-labelledby="spare-overview-title"><div className="card-heading"><div><h2 id="spare-overview-title">예비품 현황 한눈에 보기</h2><p>전체 {items.length}항목{stockReady&&` · 실사 재고 미확인 ${items.filter(item=>item.confirmedQuantity==null).length}항목`}</p></div></div>
  <p className="footnote">품목명 기준으로 분류했습니다. 원본이 다르면 같은 부품이 중복될 수 있어 수량은 원본·단위별로 표시합니다.</p>
  <div className="table-wrap"><table><thead><tr><th scope="col">품목 분류</th><th scope="col">등록 항목</th><th scope="col">원본 기재 수량</th><th scope="col">실사 확인 수량</th></tr></thead><tbody>
  {partCategories.map(([name])=>name).concat('기타 예비품').map(name=>{
@@ -54,7 +55,7 @@ function SparePartsOverview({items, stockReady}:{items:SparePart[];stockReady:bo
   const groups=[...sources];
   return <tr key={name}><th scope="row">{name}</th><td>{groups.reduce((sum,[,group])=>sum+group.length,0)}항목</td><td>{groups.map(([id,group])=><div key={id}>{sourceLabels[id]??id} · {quantitySummary(group,false)}</div>)}</td><td>{stockReady?groups.map(([id,group])=>{const unknown=group.filter(item=>item.confirmedQuantity==null).length;return <div key={id}>{sourceLabels[id]??id} · {unknown===group.length?'미확인 '+unknown+'항목':quantitySummary(group,true)+(unknown?` · 미확인 ${unknown}항목`:'')}</div>;}):'실사 수정 내용 조회 중'}</td></tr>;
  })}
- </tbody></table></div></section>;
+ </tbody></table></div></section></DashboardDisclosure>;
 }
 
 type MotorRepairRow = {row:number;date:string;supplier:string;job:string;spec:string;poles:string;quantity:number;unitPrice:number;amount:number;recordMarked:boolean;yearConflict:boolean};
@@ -77,7 +78,7 @@ function MotorRepairTrends({data}:{data?:MotorRepairData}) {
  const bucket = (items:MotorRepairRow[])=>items.reduce((sum,row)=>sum+row.amount,0);
  const yearly=years.map(year=>({year,rows:filtered.filter(row=>row.date.startsWith(year))}));
  const peak=Math.max(1,...yearly.map(year=>bucket(year.rows)));
- return <section className="card spare-parts">
+ return <DashboardDisclosure label="모터 수리비와 업체별 단가"><section className="card spare-parts">
   <div className="card-heading"><div><h2>모터류 수선대장</h2><p>{data?.sourceFile} · 모터 수리 {rows.length}항목 · 전체 수리 견적 {money(bucket(rows))}</p></div></div>
   <p className="spare-notice">원본 견적 금액 기준입니다. 구매는 제외하고, 연도는 견적일 기준으로 집계합니다. 원본의 실적 확인 표시는 지급액 검증과 별개이며, 부가세 포함 여부는 미확인입니다.</p>
   <div className="pm-controls"><label>업체<select value={supplier} onChange={event=>setSupplier(event.target.value)}><option value="">전체 업체</option>{supplierNames.map(name=><option key={name}>{name}</option>)}</select></label></div>
@@ -99,7 +100,7 @@ function MotorRepairTrends({data}:{data?:MotorRepairData}) {
    return <tr key={name+'-'+year}><th scope="row">{name}</th><td>{year}년</td><td>{money(Math.round(current))}</td><td>{change===null?'비교 자료 없음':(change>0?'+':'')+change.toFixed(1)+'%'}</td><td>{selected.length}항목<small> · {data?.sheet} {selected.map(row=>row.row).join(', ')}행</small></td></tr>;
   }))}</tbody></table></div>
   {!comparison.length&&<p>선택한 업체의 동일 조건 견적이 없습니다.</p>}
- </section>;
+ </section></DashboardDisclosure>;
 }
 
 export default function SpareParts({initial,isOwner=false}:{initial?:SparePartsData;isOwner?:boolean}){

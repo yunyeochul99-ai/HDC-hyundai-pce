@@ -19,8 +19,8 @@ export default function StatutorySchedule({plans,onOpen,onEdit,onRequest,busy=fa
   });
   const months=new Map<string,typeof rows>();
   for(const row of rows){const key=validStatutoryDate(row.date)?row.date.slice(0,7):'미등록';months.set(key,[...(months.get(key)||[]),row]);}
-  return <section className="card statutory-schedule" aria-labelledby="statutory-schedule-title">
-    <div className="section-title"><h2 id="statutory-schedule-title">검사 완료 및 다가올 일정</h2><span>기준일 {today}</span></div>
+  return <details className="card statutory-schedule dashboard-disclosure"><summary>검사 완료 및 다가올 일정 <span className="number-pill">예정 {upcomingCount}건 · 완료일 등록 {completedCount}건{overdueCount>0?" · 기한 경과 "+overdueCount+"건":""}</span></summary>
+    <p className="footnote">기준일 {today}</p>
     <p className="section-note">검사 완료일은 관리대장의 ‘최근검사일’, 다가올 일정은 ‘다음검사일’ 기준입니다. 공장장은 각 행의 ‘최종 수정’에서 날짜·주기·기기 정보를 고칠 수 있습니다. 수정 후 검토·승인을 진행하세요.</p>
     <div className="statutory-counts">
       <div><span>전체 검사대상</span><b>{active.length}<small>건</small></b></div>
@@ -45,5 +45,5 @@ export default function StatutorySchedule({plans,onOpen,onEdit,onRequest,busy=fa
         </tr>)}</tbody>)}
       </table></div>
     </>:<p className="empty">등록된 법정 검사 계획이 없습니다. 계획을 등록하면 완료일과 다음검사일을 표시합니다.</p>}
-  </section>;
+  </details>;
 }

@@ -1,3 +1,4 @@
+import DashboardDisclosure from './DashboardDisclosure';
 import {useEffect,useMemo,useState} from 'react';
 import {loadSafetyInspections,newSafetyInspection,saveSafetyInspection,type SafetyCadence,type SafetyInspection,type SafetyItem,type SafetyResult} from './safety-inspections';
 import './safety-inspection.css';
@@ -39,7 +40,7 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
  function addItem(){if(!record)return;setRecord({...record,items:[...record.items,{id:crypto.randomUUID(),name:'추가 점검 항목',standard:defaultStandard,result:'미점검',note:'',custom:true}]});}
  function removeItem(itemId:string){if(!record)return;setRecord({...record,items:record.items.filter(item=>item.id!==itemId)});}
  const canPrint=!!saved&&!dirty;
- return <section className="safety-inspection-root">
+ return <DashboardDisclosure label="일·주·월 안전점검 기록" open><section className="safety-inspection-root">
   <div className="safety-screen">
    <div className="safety-intro card"><div><span className="safety-eyebrow">FIELD SAFETY CHECK</span><h2>일·주·월 안전점검 기록</h2><p>점검 결과와 부적합 조치 필요사항을 남기고 저장된 기록을 출력합니다.</p></div><button className="secondary" onClick={()=>void refresh()} disabled={loading}>기록 새로고침</button></div>
    <div className="safety-cadence-tabs" role="tablist" aria-label="점검 주기">{periods.map(p=><button type="button" role="tab" aria-selected={period===p} className={period===p?'active':''} key={p} onClick={()=>setPeriod(p)}>{p} 점검 <span>{rows.filter(r=>r.cadence===p).length}</span></button>)}</div>
@@ -65,5 +66,5 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
    {error&&!record&&<div role="alert" className="error-msg">{error}</div>}
   </div>
   {canPrint&&saved&&<article className="safety-print-area" aria-label="인쇄용 안전점검표"><div className="safety-print-brand">HDC 현대PCE · 설비보전 통합관리</div><h1>{saved.cadence} 안전점검 기록표</h1><div className="safety-print-meta"><span><b>점검일</b>{dateText(saved.inspection_date)}</span><span><b>점검 구역·공정</b>{saved.area||'미기재'}</span><span><b>점검자</b>{saved.inspector||'미기재'}</span><span><b>근무조·시간대</b>{saved.shift||'미기재'}</span><span><b>기록 상태</b>{saved.status}</span><span><b>저장 시각</b>{timeText(saved.updated_at)}</span></div><table><thead><tr><th>No.</th><th>점검 항목</th><th>확인 기준</th><th>결과</th><th>메모·불량 조치</th></tr></thead><tbody>{saved.items.map((item,index)=><tr key={item.id}><td>{index+1}</td><td>{item.name}</td><td>{item.standard}</td><td className={item.result==='불량'?'print-issue':''}>{item.result}</td><td>{item.note||'—'}</td></tr>)}</tbody></table><section className="safety-print-followup"><b>후속 조치·담당·기한</b><p>{saved.follow_up||'없음'}</p></section><p className="safety-print-caveat">현장 안전 확인용 기록이며 법정검사·위험성평가·자격자 점검을 대체하지 않습니다. 점검 완료는 불량 위험의 해소를 뜻하지 않습니다.</p><div className="safety-signatures"><span>점검자 확인: {saved.inspector||'________________'} (서명)</span><span>확인 일시: {timeText(saved.updated_at)}</span></div></article>}
- </section>;
+ </section></DashboardDisclosure>;
 }
