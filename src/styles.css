@@ -190,14 +190,14 @@ label[data-save-error]::after { content: attr(data-save-error); display: block; 
 .sidebar nav .nav-link.nav-active>em,.sidebar nav .nav-group-toggle.contains-active>em{background:#286461;color:#d8fff2}
 @media(max-width:1200px){.sidebar nav .nav-link,.sidebar nav .nav-dashboard,.sidebar nav .nav-group-toggle{gap:8px;padding-right:8px;padding-left:8px}.sidebar nav .nav-group-items{margin-left:9px;padding-left:5px}}
 @media(max-width:620px){
- .mobile-nav{gap:2px}
- .mobile-home,.mobile-nav-group{position:relative;min-width:0}
+ /* Keep the popover in the viewport; the nav is its only containing block. */
+ .mobile-nav{gap:2px;overflow:visible;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .mobile-home,.mobile-nav-group{min-width:0}
  .mobile-nav .mobile-home,.mobile-nav .mobile-nav-group>button{display:flex;width:100%;min-width:0;min-height:44px;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:4px 1px;border-radius:6px;background:transparent;color:#8396a1;font-size:8px;line-height:1.1}
  .mobile-nav .mobile-nav-group>button.selected,.mobile-nav .mobile-home.nav-active{background:#eff7f3;color:#158f73;font-weight:700}
  .mobile-nav .mobile-nav-group>button.expanded{background:#f2f6f7;color:#435c6a}
- .mobile-nav-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:60;display:grid;gap:3px;width:min(280px,calc(100vw - 20px));max-height:min(65dvh,440px);overflow:auto;padding:7px;border:1px solid #dce5e8;border-radius:10px;background:#fff;box-shadow:0 8px 26px #1d354326}
- .mobile-nav-group:nth-of-type(2) .mobile-nav-menu,.mobile-nav-group:nth-of-type(3) .mobile-nav-menu{left:50%;transform:translateX(-50%)}.mobile-nav-group:nth-of-type(n+4) .mobile-nav-menu{right:0;left:auto}
- .mobile-nav .mobile-nav-menu button{display:flex;width:100%;min-height:40px;align-items:center;justify-content:flex-start;flex-direction:row;gap:9px;padding:8px 10px;border-radius:6px;background:#fff;color:#536977;text-align:left;font-size:11px;line-height:1.25}
+ .mobile-nav-menu{position:absolute;inset:auto 8px calc(100% + 6px);z-index:60;display:grid;gap:3px;max-width:420px;margin-inline:auto;max-height:min(65vh,440px);max-height:min(65dvh,440px);overflow:auto;overscroll-behavior:contain;padding:7px;border:1px solid #dce5e8;border-radius:10px;background:#fff;box-shadow:0 8px 26px #1d354326}
+ .mobile-nav .mobile-nav-menu button{display:flex;width:100%;min-height:44px;align-items:center;justify-content:flex-start;flex-direction:row;gap:9px;padding:8px 10px;border-radius:6px;background:#fff;color:#536977;text-align:left;font-size:11px;line-height:1.25}
  .mobile-nav .mobile-nav-menu button.selected{background:#eaf7f2;color:#087b69;font-weight:700}
  .mobile-nav .mobile-nav-menu button>span{min-width:0;flex:1}
  .mobile-nav .mobile-nav-menu button>em{padding:2px 6px;border-radius:10px;background:#edf2f3;color:#607681;font-size:9px;font-style:normal}
@@ -208,7 +208,7 @@ label[data-save-error]::after { content: attr(data-save-error); display: block; 
 .sidebar nav .nav-subgroup-toggle>span{min-width:0;flex:1}
 .sidebar nav .nav-subgroup-items{margin:0 0 2px 8px;padding-left:5px;border-left:1px solid #35505d}
 .sidebar nav .nav-subgroup-items .nav-link{min-height:33px;font-size:9px}
-.mobile-nav-menu .mobile-nav-section{justify-content:space-between!important;min-height:38px!important;padding:7px 8px!important;background:#f1f5f7!important;color:#3d5866!important;font-size:10px!important;font-weight:700}
+.mobile-nav-menu .mobile-nav-section{justify-content:space-between!important;min-height:44px!important;padding:7px 8px!important;background:#f1f5f7!important;color:#3d5866!important;font-size:10px!important;font-weight:700}
 .mobile-nav-menu .mobile-nav-section.selected{background:#e7f5f0!important;color:#087b69!important}
 .mobile-nav-subgroup{display:grid;gap:3px}
 .mobile-nav-subitems{display:grid;gap:3px;margin-left:8px;padding-left:6px;border-left:1px solid #d6e1e5}
