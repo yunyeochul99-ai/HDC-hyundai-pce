@@ -90,8 +90,8 @@ type NavSection={id:string;label:string;items:string[]};
 type NavGroup={id:string;label:string;mobile:string;icon:string;items:string[];sections?:NavSection[]};
 const navGroups:NavGroup[]=[
  {id:'work',label:'발견·접수·실행',mobile:'작업',icon:'check',items:['issues','inspection','safety','orders','completion']},
- {id:'preventive',label:'예방·진단·재발방지',mobile:'진단',icon:'tool',items:['pdm','fft','statutory','pbm','cm','training'],sections:[
-  {id:'planned',label:'계획보전 · TBM / CBM / DM / IR',items:['pdm','fft','statutory']},
+ {id:'preventive',label:'예방·진단·재발방지',mobile:'진단',icon:'tool',items:['statutory','pdm','fft','pbm','cm','training'],sections:[
+  {id:'planned',label:'계획보전 · TBM / CBM / DM / IR',items:['statutory','pdm','fft']},
   {id:'pbm',label:'계획사후보전 · PBM',items:['pbm']},
   {id:'cm',label:'개량보전 · CM',items:['cm']},
   {id:'training',label:'현장 교육',items:['training']}
