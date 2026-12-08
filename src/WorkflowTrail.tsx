@@ -45,7 +45,7 @@ export default function WorkflowTrail({events,ids,receiverEditor}:{events:FlowEv
    </div>;
   })}</div>
   {editing&&receiverEditor&&<div>
-   <label>현장 접수자<input value={name} maxLength={100} disabled={busy} onChange={event=>setName(event.target.value)}/></label>
+   <label>현장 접수자<input value={name} maxLength={100} disabled={busy} onChange={event=>setName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();void saveReceiver();}}}/></label>
    <button type="button" className="primary" disabled={busy||!name.trim()} onClick={()=>void saveReceiver()}>접수자 저장</button>
    <button type="button" className="secondary" disabled={busy} onClick={()=>setEditing(false)}>취소</button>
    {error&&<p role="alert">{error}</p>}
