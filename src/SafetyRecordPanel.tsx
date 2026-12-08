@@ -25,8 +25,8 @@ export default function SafetyRecordPanel({recordId,version,onSaved,renderCheckl
     return ()=>{active=false;};
   },[recordId,version]);
   const checklist=renderChecklist(!!state?.canWrite);
-  if(!state)return <>{feedback&&<p role="status">{feedback}</p>}{checklist}</>;
-  if(!state.canWrite&&!state.entries.length)return <>{checklist}</>;
+
+
   async function save(){
     const trimmed=note.trim();
     if(saving.current||!trimmed||trimmed.length>2000)return;
@@ -45,7 +45,9 @@ export default function SafetyRecordPanel({recordId,version,onSaved,renderCheckl
     }catch(error){setFeedback(readableError(error));}
     finally{saving.current=false;setBusy(false);}
   }
-  return <><section className="workflow-trail" aria-label="기전·안전 기록">
+  return <div className="work-detail-facility">
+  {!state&&feedback&&<p role="status">{feedback}</p>}
+  {state&&(state.canWrite||state.entries.length>0)&&<section className="workflow-trail" aria-label="기전·안전 기록">
     <h3>기전·안전 기록</h3>
     <p>판단과 근거를 기록하는 기능입니다. 설비를 제어하거나 공장장 승인·완료 상태를 변경하지 않습니다.</p>
     {state.entries.length>0&&<ol>{state.entries.map(e=><li key={e.id}>
@@ -61,5 +63,7 @@ export default function SafetyRecordPanel({recordId,version,onSaved,renderCheckl
       <button className="secondary" type="button" disabled={busy||!note.trim()} onClick={()=>void save()}>{busy?'저장 중…':'기전·안전 기록 서버에 저장'}</button>
     </>}
     {feedback&&<p role="status">{feedback}</p>}
-  </section>{checklist}</>;
+  </section>}
+  <div>{checklist}</div>
+  </div>;
 }
