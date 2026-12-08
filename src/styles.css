@@ -256,3 +256,8 @@ button.executive-row:disabled{cursor:default}
 .executive-ai ul{display:grid;gap:6px;padding-left:20px;color:#3e5661}
 @media(max-width:900px){.executive-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.executive-grid{grid-template-columns:1fr}.executive-ai{grid-column:auto}}
 @media(max-width:620px){.executive-intro{align-items:flex-start;flex-direction:column}.executive-actions{width:100%}.executive-row{grid-template-columns:auto minmax(0,1fr);}.executive-row>.tag:last-child{grid-column:2}.executive-kpi{padding:12px}.executive-kpi>b{font-size:22px}}
+
+.detail-result.detail-result-group{display:block}
+.detail-result-variant{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.detail-result-variant small{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.detail-result-variant + .detail-result-variant{border-top:1px solid #dce3ea;margin-top:6px;padding-top:6px}
