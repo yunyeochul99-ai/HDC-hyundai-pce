@@ -61,21 +61,21 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const selectView=(next:typeof view)=>{setView(next);setExpanded(false);};
  return <div className="operations-board">
   <section className="card ob-executive" aria-label="대표 보고 요약">
-   <div className="ob-head"><div><h2>경영성과 및 운영 리스크</h2>
+   <div className="ob-head"><div><h2>생산 차질 대응 및 개선 효과</h2>
     <p className="ob-period">{board.start} ~ {board.end}</p></div>
    </div>
    <div className="ob-executive-grid">
    <section className="ob-priority-section ob-priority-production" aria-labelledby="ob-production-now">
-   <h3 id="ob-production-now">현재 생산 영향</h3>
-   {stopped.length?stopped.map(record=>task(record,<><b>설비 정지 · 재가동 기록 없음</b><small>정지 {record.planning?.downtimeStartAt?.replace('T',' ')}</small></>))
+   <h3 id="ob-production-now">생산 차질과 대응</h3>
+   {stopped.length?stopped.map(record=>task(record,<><b>설비 정지 · 재가동 기록 없음</b><small>정지 {record.planning?.downtimeStartAt?.replace('T',' ')}</small><small>다음 확인 · 재가동 여부와 실제 시각</small></>))
     :<p className="ob-empty">재가동 미기록 0건</p>}
    {impactReported.length>0&&<details className="ob-disclosure"><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
-    {impactReported.map(record=>task(record,workStep(record)))}
+    {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b><small>다음 확인 · {workStep(record)}</small></>))}
    </details>}
    <div className="ob-cards">
     <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong>
      {emergency.slice(0,2).map(record=><button key={record.id} type="button" className="ob-urgent-record" onClick={()=>onRecord(record.id)}>
-      <b>{record.title} ↗</b><small>{record.status} · {record.assignee||'담당 미지정'}{record.dueDate?' · 기한 '+record.dueDate:''}</small>
+      <b>{record.title} ↗</b><small>현재 대응 · {record.status} · {record.assignee||'담당 미지정'}{record.dueDate?' · 기한 '+record.dueDate:''}</small><small>다음 확인 · {workStep(record)}</small>
      </button>)}
      {emergency.length>2&&<button type="button" className="text-btn" onClick={()=>{
       setView('emergency');setExpanded(true);emergencyTab.current?.focus();
@@ -85,7 +85,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    </div>
    </section>
    <section className="ob-priority-section ob-priority-recovery" aria-labelledby="ob-recovery-check">
-   <h3 id="ob-recovery-check">수리 후 확인이 남은 작업</h3>
+   <h3 id="ob-recovery-check">조치 결과와 생산 복구</h3>
    {recovery.length?recovery.map(record=>{
     const plan=record.planning;
     const missing=[
@@ -112,7 +112,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    </div>
    </section>
    <section className="ob-priority-section ob-priority-effects" aria-labelledby="ob-verified-effects">
-   <h3 id="ob-verified-effects">근거가 검증된 시간·비용 효과</h3>
+   <h3 id="ob-verified-effects">개선 효과와 근거</h3>
    <div className="ob-cards">
     <CostEvidence records={records} start={board.start} end={board.end} today={today} isOwner={isOwner} onRecord={onRecord}/>
     {changes.length>0&&<article className="ob-metric realized"><small>작업시간 개선 추이</small><strong>{positive>0?positive+'건 단축':changes.length+'건 증가'}</strong>{positive>0&&changes.length>positive&&<p>{changes.length-positive}건은 증가</p>}</article>}
@@ -128,7 +128,13 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    </details>
    </section>
    </div>
-   <details className="ob-disclosure ob-loss" id="loss-case"><summary>과거 생산 차질 비용과 예상 손실</summary><HistoricalLossCard/>{costCase}</details>
+   <details className="ob-disclosure ob-loss" id="loss-case"><summary>과거 대응 사례 · B/P 믹서 수리 중 외부 레미콘 사용</summary>
+    <dl className="ob-case-steps">
+     <div><dt>발생 상황</dt><dd>B/P 믹서 수리 기간에 자체 생산 차질이 발생했습니다.</dd></div>
+     <div><dt>실제 대응</dt><dd>외부 레미콘으로 생산을 이어갔습니다.</dd></div>
+     <div><dt>다음 예방조치</dt><dd>분배기 베어링·호퍼 마모 점검과 예비품 확보를 검토하고, 다음 정비에서 대체 물량과 추가 비용을 확인합니다.</dd></div>
+    </dl>
+    <HistoricalLossCard/>{costCase}</details>
   </section>
   <section className="card ob-daily" aria-label="오늘 설비보전 업무">
    <h2>오늘 할 일</h2>

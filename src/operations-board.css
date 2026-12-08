@@ -90,3 +90,8 @@
 .ob-cost-form textarea{min-height:80px;resize:vertical}
 .ob-cost-submit{display:flex;justify-content:flex-end}
 @media(max-width:660px){.ob-cost-work,.ob-cost-amounts{grid-template-columns:minmax(0,1fr)}.ob-cost-submit>.primary{width:100%}}
+
+.ob-case-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0}
+.ob-case-steps>div{padding:10px 12px;border:1px solid #d9e4ee;border-radius:8px;background:#f6f9fc}
+.ob-case-steps dt{font-weight:700;color:#153b60}
+.ob-case-steps dd{margin:3px 0 0}
