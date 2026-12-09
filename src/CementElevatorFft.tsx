@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import type {ReactNode} from 'react';
 import DashboardDisclosure from './DashboardDisclosure';
 import {supabase} from './backend';
 import type {DataGuide} from './PreventiveData';
@@ -40,7 +41,7 @@ export function writeCementFftPhotoText(note:string,text:CementFftPhotoText){
  return marker+photoTextFields.map(field=>photoTextPrefix(field.title)+text[field.key]).join('\n')+'\n'+memo;
 }
 
-export function CementFftPhotoTextFields({note,onChange}:{note:string;onChange:(note:string)=>void}){
+export function CementFftPhotoTextFields({note,onChange,children}:{note:string;onChange:(note:string)=>void;children?:ReactNode}){
  const text=readCementFftPhotoText(note);
  return <fieldset className="facility-review" aria-label="FFT 상태점검 내용 및 사진 문구">
   <legend>FFT 상태점검 내용 및 사진 문구 수정</legend>
@@ -50,6 +51,7 @@ export function CementFftPhotoTextFields({note,onChange}:{note:string;onChange:(
     ? <textarea rows={3} maxLength={field.max} value={text.condition} onChange={e=>onChange(writeCementFftPhotoText(note,{...text,condition:e.target.value.replace(/\r?\n/g,' ')}))}/>
     : <input type="text" maxLength={field.max} value={text[field.key]} onChange={e=>onChange(writeCementFftPhotoText(note,{...text,[field.key]:e.target.value}))}/>}
   </label>)}
+  {children}
  </fieldset>;
 }
 
@@ -157,7 +159,7 @@ export default function CementElevatorFft({records,onRecord,onStart,isOwner}:{is
      {overview&&photoText.label&&<span className="cement-fft-overview-label" aria-hidden="true">{photoText.label}</span>}
      {!overview&&<><span className="cement-fft-sensor-box" aria-hidden="true"/><span className="cement-fft-sensor-label" aria-hidden="true">FFT 측정기</span></>}
     </div>:<p role="status">{loading?'사진 조회 중…':'사진 조회 불가'}</p>}
-    <figcaption><strong>{point.title}</strong>{caption&&<p>{caption}</p>}</figcaption>
+    <figcaption><strong>{point.title}</strong><br/><small>사용자 제공 현장 사진</small>{caption&&<p>{caption}</p>}</figcaption>
    </figure>;})}
   </div>
   {isOwner&&<DashboardDisclosure label="설비 전경 사진 교체">

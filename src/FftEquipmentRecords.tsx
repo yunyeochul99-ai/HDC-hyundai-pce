@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import type {ReactNode} from 'react';
 import DashboardDisclosure from './DashboardDisclosure';
 import type {DataGuide} from './PreventiveData';
 
@@ -21,13 +22,14 @@ export function fftEquipmentNote(note:string,memo:string,update?:{label:string;v
  return [marker,...readings,memo].join('\n');
 }
 
-export function FftEquipmentFields({note,onChange}:{note:string;onChange:(note:string)=>void}){
+export function FftEquipmentFields({note,onChange,children}:{note:string;onChange:(note:string)=>void;children?:ReactNode}){
  return <fieldset className="facility-review">
   <legend>FFT 측정 기록</legend>
   {fields.map(([label,hint])=><label key={label}>{label}
    <input value={fieldValue(note,label)} placeholder={hint} maxLength={200}
     onChange={e=>onChange(fftEquipmentNote(note,fftEquipmentMemo(note),{label,value:e.target.value}))}/>
   </label>)}
+  {children}
  </fieldset>;
 }
 
