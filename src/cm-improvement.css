@@ -11,3 +11,13 @@
 .cbm-case-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 
 .tag.cbm-case-label{font-size:1rem;font-weight:800;line-height:1.35;padding:4px 9px;margin-bottom:6px}
+
+.maintenance-case-overview>h2{font-size:1.25rem;margin:0 0 14px}
+.maintenance-case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.maintenance-case-card{display:flex;align-items:flex-start;flex-direction:column;gap:7px;text-align:left;padding:14px;border:1px solid #cfe1de;border-radius:9px;background:#f5faf8;color:#193349;cursor:pointer;line-height:1.5}
+.maintenance-case-card:hover{background:#e8f4ef;border-color:#76ac9f}
+.maintenance-case-card>strong{font-size:1rem}
+.maintenance-case-card>small{color:#3b5a54}
+.maintenance-case-card>.tag{margin-bottom:0}
+.maintenance-case-link{margin-top:auto;padding-top:4px;color:#135947;font-weight:700}
+#method-case-details,#cbm-case-featured{scroll-margin-top:84px}

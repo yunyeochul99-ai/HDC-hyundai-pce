@@ -161,7 +161,7 @@ export function MaintenanceMethodCases({method,initial,onRecord,records}:{
 }){
  const {value,loading,error,reload}=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
  const cases=value?.methodCases?.[method]||[];
- return <section className="card cm-panel" aria-label={method.toUpperCase()+' 사례'}>
+ return <section id="method-case-details" tabIndex={-1} className="card cm-panel" aria-label={method.toUpperCase()+' 사례'}>
   <h2>{method.toUpperCase()} · 현장 보전 사례</h2>
   {error&&<p role="alert">사례 조회 실패 <button type="button" className="secondary" onClick={()=>void reload()}>다시 조회</button></p>}
   {!cases.length&&!error&&<p role="status">{loading?'사례 조회 중…':'등록된 사례가 없습니다.'}</p>}
@@ -183,16 +183,41 @@ export function MaintenanceMethodCases({method,initial,onRecord,records}:{
  </section>;
 }
 
-export function ConditionBasedCasePreview({initial,onOpen}:{initial?:PreventiveDiagnosisData;onOpen:()=>void}){
- const {value}=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
- const item=value?.conditionBasedCase;
- if(!item)return null;
- return <section className="card cm-panel">
-  <div className="section-title">
-   <div><span className="tag green cbm-case-label">상태보전 사례</span><h2>{item.guide.title}</h2><p>{item.summary}</p></div>
-   <button type="button" className="secondary" onClick={onOpen}>조치 흐름과 근거 보기 ↗</button>
+const overviewMethods=[
+ ['cbm','상태보전','cbm'],
+ ['tbm','주기보전','tbm'],
+ ['dm','일상보전','inspection'],
+ ['ir','분해점검형 보전','ir'],
+ ['pbm','계획사후보전','pbm'],
+ ['ebm','긴급사후보전','completion'],
+ ['cm','개량보전','cm'],
+ ['mp','보전예방','mp'],
+] as const;
+
+export function MaintenanceCaseOverview({initial,onOpen}:{initial?:PreventiveDiagnosisData;onOpen:(page:string)=>void}){
+ const {value,loading,error,reload}=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
+ const featured=value?.conditionBasedCase;
+ const cards=overviewMethods.flatMap(([method,label,page])=>{
+  if(method==='cbm'&&featured){
+   return [{method,label,page,title:featured.guide.title,summary:featured.summary,status:'현장 운영 방식'}];
+  }
+  const item=value?.methodCases?.[method]?.[0];
+  return item?[{method,label,page,title:item.title,summary:item.effect,status:item.status}]:[];
+ });
+
+ return <section className="card cm-panel maintenance-case-overview" aria-labelledby="maintenance-case-overview-heading">
+  <h2 id="maintenance-case-overview-heading">보전방식별 대표 사례</h2>
+  {error&&<p role="alert">사례 조회 실패 <button type="button" className="secondary" onClick={()=>void reload()}>다시 조회</button></p>}
+  {!cards.length&&!error&&<p role="status">{loading?'사례 조회 중…':'등록된 사례가 없습니다.'}</p>}
+  <div className="maintenance-case-grid">
+   {cards.map(card=><button key={card.method} type="button" className="maintenance-case-card" onClick={()=>onOpen(card.page)}>
+    <span className="tag green cbm-case-label">{card.label} [{card.method.toUpperCase()}]</span>
+    <strong>{card.title}</strong>
+    <span>{card.summary}</span>
+    <small>{card.status}</small>
+    <span className="maintenance-case-link">사례와 근거 보기 ↗</span>
+   </button>)}
   </div>
-  <p><strong>생산·품질 보호</strong> · {item.impact}</p>
  </section>;
 }
 
@@ -208,7 +233,7 @@ export function ConditionBasedMaintenance({initial,onStart,onInterviews}:{initia
 }
 
 function ConditionBasedCaseDetails({item,onStart,onInterviews}:{item:ConditionBasedCase;onStart:(guide:DataGuide)=>void;onInterviews:()=>void}){
- return <section className="card cm-panel">
+ return <section id="cbm-case-featured" tabIndex={-1} className="card cm-panel">
   <div className="section-title">
    <div><span className="tag green cbm-case-label">상태보전 사례</span><h2>{item.guide.title}</h2><p>{item.summary}</p></div>
   </div>
