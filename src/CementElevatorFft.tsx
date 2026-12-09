@@ -5,7 +5,6 @@ import type {DataGuide} from './PreventiveData';
 
 const photoPoints=[
  {id:'cement-overview',title:'설비 전경',description:'흰색 표시 구간은 버킷 벨트가 지나가는 시멘트 엘리베이터입니다.'},
- {id:'cement-point-annotated',title:'측정점 1안·2안 비교',description:'1안은 하부축 고정 베어링 하우징 상부 후보입니다. 2안의 회전하는 축 끝·옆면에는 휴대형 센서를 부착하지 않습니다.'},
  {id:'cement-point-closeup',title:'하부 베어링 하우징 확대',description:'사진의 부착점은 평탄도·강성·밀착 상태를 현장에서 확인한 뒤 확정합니다.'},
 ];
 
