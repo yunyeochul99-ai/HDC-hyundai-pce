@@ -91,11 +91,16 @@ function EvidenceAsset({asset}:{asset:EvidenceAssetInfo}){
 export default function CementFftEvidence({isOwner}:{isOwner:boolean}){
  const [analysis,setAnalysis]=useState<string[]>([]);
  const [analysisFailed,setAnalysisFailed]=useState(false);
+ const [audioReady,setAudioReady]=useState(false);
  useEffect(()=>{
   const client=supabase;
   if(!client)return;
   let active=true;
   void (async()=>{
+   void Promise.all(recordings.map(recording=>client.from('hdc_v2_fft_evidence_chunks')
+    .select('part',{count:'exact',head:true}).eq('asset',recording.id)))
+    .then(results=>{if(active)setAudioReady(results.every((result,index)=>!result.error&&result.count===recordings[index].parts));})
+    .catch(()=>{});
    try{
     const {data,error}=await client.from('hdc_v2_fft_evidence_chunks').select('payload').eq('asset','analysis').order('part');
     if(error||!data?.length)throw new Error('Missing analysis');
@@ -111,8 +116,8 @@ export default function CementFftEvidence({isOwner}:{isOwner:boolean}){
   <p>2026-12-09 · 시멘트 엘리베이터 하부축 베어링 하우징</p>
   <div className="button-row">{assets.map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
   <h4>현장 동영상</h4>
-  <p>영상은 1:00~1:12 발췌 구간이며, 전체 음원은 촬영 시작부터 끝까지 들을 수 있습니다.</p>
-  <div className="fft-video-grid">{videos.map((asset,index)=><div key={asset.id} className="fft-video-card"><EvidenceAsset asset={asset}/><EvidenceAsset asset={recordings[index]}/></div>)}</div>
+  <p>영상은 1:00~1:12 발췌 구간입니다.{audioReady&&' 전체 음원은 촬영 시작부터 끝까지 들을 수 있습니다.'}</p>
+  <div className="fft-video-grid">{videos.map((asset,index)=><div key={asset.id} className="fft-video-card"><EvidenceAsset asset={asset}/>{audioReady&&<EvidenceAsset asset={recordings[index]}/>}</div>)}</div>
   <h4>영상 음성 분석</h4>
   {analysis.length?analysis.map(line=><p key={line}>{line.split(/(\d+(?:\.\d+)?\s*(?:Hz|초))/g).map((part,index)=>index%2?<strong key={index} className="fft-measurement-value">{part}</strong>:part)}</p>):<p role="status">{analysisFailed?"분석 결과 조회 불가":"분석 결과 조회 중…"}</p>}
   <CementFftComparison isOwner={isOwner}/>

@@ -47,7 +47,7 @@ export default function StatutorySchedule({plans,onOpen,onEdit,onRequest,busy=fa
      </button>)}
     </div>:<p>다가오는 등록 일정이 없습니다.</p>}
    </section>
-   <details className="card statutory-schedule dashboard-disclosure"><summary>검사 완료 및 다가올 일정 <span className="number-pill">예정 {upcomingCount}건 · 완료일 등록 {completedCount}건{overdueCount>0?" · 기한 경과 "+overdueCount+"건":""}</span></summary>
+   <details className="card statutory-schedule dashboard-disclosure" open><summary>검사 완료 및 다가올 일정 <span className="number-pill">예정 {upcomingCount}건 · 완료일 등록 {completedCount}건{overdueCount>0?" · 기한 경과 "+overdueCount+"건":""}</span></summary>
     <p className="footnote">기준일 {today}</p>
     <p className="section-note">검사 완료일은 관리대장의 ‘최근검사일’, 다가올 일정은 ‘다음검사일’ 기준입니다. 공장장은 각 행의 ‘최종 수정’에서 날짜·주기·기기 정보를 고칠 수 있습니다. 수정 후 검토·승인을 진행하세요.</p>
     <div className="statutory-counts">
@@ -70,7 +70,8 @@ export default function StatutorySchedule({plans,onOpen,onEdit,onRequest,busy=fa
         <option value="">전체 월</option>{[...monthCounts].sort(([a],[b])=>a.localeCompare(b)).map(([value,count])=><option key={value} value={value}>{Number(value)}월 · {count}건</option>)}
       </select></label>
     </div>
-    <p role="status">조회 {visibleRows.length}건</p>
+    <details key={completed?'completed':'upcoming'} className="dashboard-disclosure statutory-schedule-results" open={completed||undefined}>
+     <summary>{completed?'관리대장 최근 검사 완료 일정':'앞으로 다가올 검사 일정'} · <span role="status">조회 {visibleRows.length}건</span></summary>
     {visibleRows.length>0?<>
       <ul className="statutory-months" aria-label={completed?'완료월별 검사 건수':'월별 검사 계획 건수'}>{[...months].map(([month,items])=><li key={month}><span>{month==='미등록'?'날짜 미등록':`${month.slice(0,4)}년 ${Number(month.slice(5))}월`}</span><b>{items.length}건</b></li>)}</ul>
       <div className="table-wrap"><table className="statutory-schedule-table"><caption>{completed?'관리대장 최근 검사 완료 일정':'앞으로 다가올 검사 일정'} · 조회 {visibleRows.length}건</caption><thead><tr><th scope="col">{completed?'검사 완료일':'다음검사일'}</th><th scope="col">{completed?'완료일 등록':'남은 시기'}</th><th scope="col">구분</th><th scope="col">대상기기</th><th scope="col">검사주기</th><th scope="col">{completed?'다음검사일':'최근 검사 완료일'}</th><th scope="col">검사기관</th><th scope="col">최종 검토</th><th scope="col">확인·수정</th></tr></thead>
@@ -82,6 +83,7 @@ export default function StatutorySchedule({plans,onOpen,onEdit,onRequest,busy=fa
         </tr>)}</tbody>)}
       </table></div>
     </>:<p className="empty">선택한 기간에 표시할 법정 검사 일정이 없습니다.</p>}
+    </details>
    </details>
   </>;
 }
