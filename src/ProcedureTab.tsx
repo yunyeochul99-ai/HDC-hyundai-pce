@@ -55,7 +55,7 @@ export default function ProcedureTab({policy,isAdmin,onPolicySave,onCreateWork,o
   </section>
 
   <div className="procedure-section-head"><div><span className="procedure-step-label">01 · 보전 목적</span><h2>보전 부서가 지켜야 할 여섯 가지 목적</h2></div><span className="procedure-caption">안전·품질을 전제로 시간과 비용을 관리</span></div>
-  <div className="procedure-objectives">{objectives.map(({icon:ObjectiveIcon,title,text,measure},index)=><DashboardDisclosure label="보전 부서의 목적" key={title}><section className="card procedure-objective" key={title}><div className="procedure-objective-top"><span><ObjectiveIcon size={20}/></span><b>0{index+1}</b></div><h3>{title}</h3><p>{text}</p><small><Check size={12}/>{measure}</small></section></DashboardDisclosure>)}</div>
+  <div className="procedure-objectives">{objectives.map(({icon:ObjectiveIcon,title,text,measure},index)=><DashboardDisclosure label={'0'+(index+1)+' '+title} key={title}><section className="card procedure-objective" key={title}><div className="procedure-objective-top"><span><ObjectiveIcon size={20}/></span><b>0{index+1}</b></div><h3>{title}</h3><p>{text}</p><small><Check size={12}/>{measure}</small></section></DashboardDisclosure>)}</div>
 
   <div className="procedure-section-head"><div><span className="procedure-step-label">02 · 부서 정책</span><h2>작업 요청을 계획으로 바꾸는 판단 기준</h2></div></div>
   <DashboardDisclosure label="작업계획 판단 기준"><section className="card procedure-policy-card" aria-label="보전 부서 정책">
