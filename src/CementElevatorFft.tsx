@@ -4,7 +4,7 @@ import {supabase} from './backend';
 import type {DataGuide} from './PreventiveData';
 
 const photoPoints=[
- {id:'cement-overview',title:'설비 전경',description:'흰색 표시 구간은 버킷 벨트가 지나가는 시멘트 엘리베이터입니다.'},
+ {id:'cement-overview',title:'설비 전경',description:'사일로 오른쪽에서 색으로 표시한 부분이 시멘트 엘리베이터의 상부와 노출된 몸체입니다.'},
  {id:'cement-point-closeup',title:'하부 베어링 하우징 확대',description:'사진의 부착점은 평탄도·강성·밀착 상태를 현장에서 확인한 뒤 확정합니다.'},
 ];
 
@@ -60,11 +60,61 @@ const focusGuide:DataGuide={
  proof:'동일 속도·부하에서 반복 충격음 추세를 비교합니다. 충격 횟수만으로 고장 원인이나 운전 가능 여부를 확정하지 않습니다.',
 };
 
-export default function CementElevatorFft({records,onRecord,onStart}:{records:{id:string;title:string;status:string;date:string;note:string;updatedAt?:string}[];onRecord:(id:string)=>void;onStart:(guide:DataGuide,evidence?:string)=>void}){
- const [photos,setPhotos]=useState<Record<string,string>>({});
+type ReferencePhoto={id:string;jpeg_base64:string;show_outline:boolean;version:number};
+
+function OverviewOutline(){
+ return <svg className="cement-fft-outline" viewBox="0 0 100 93" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M54.4 6 L63.3 2.8 L64.1 6.2 L65 9.9 L61.7 10.6 L61.8 19.3 L62.1 24.8 L61.8 31 L61.5 36 L62.4 49 L62.4 57.8 L58.3 57.8 L57.8 49 L57.6 38.5 L56.6 36.6 L57.8 31 L58.3 24.6 L58.1 15.1 L56.4 12.1 L54.3 8.1 Z"/>
+ </svg>;
+}
+
+async function prepareOverviewPhoto(file:File){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size)throw Error('JPG·PNG·WebP 사진을 선택하세요.');
+ const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
+ const canvas=document.createElement('canvas');
+ try{
+  const scale=Math.min(1,1050/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const context=canvas.getContext('2d');
+  if(!context)throw Error('사진 미리보기를 만들 수 없습니다.');
+  context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  for(const quality of [0.78,0.65,0.5]){
+   const data=canvas.toDataURL('image/jpeg',quality).split(',')[1];
+   if(data?.startsWith('/9j/')&&data.length<=400000)return data;
+  }
+  throw Error('사진이 너무 큽니다. 더 작은 사진을 선택하세요.');
+ }finally{bitmap.close();}
+}
+
+export default function CementElevatorFft({records,onRecord,onStart,isOwner}:{isOwner:boolean;records:{id:string;title:string;status:string;date:string;note:string;updatedAt?:string}[];onRecord:(id:string)=>void;onStart:(guide:DataGuide,evidence?:string)=>void}){
+ const [photos,setPhotos]=useState<Record<string,ReferencePhoto>>({});
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState(false);
  const [attempt,setAttempt]=useState(0);
+ const [draft,setDraft]=useState('');
+ const [keepOutline,setKeepOutline]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [photoMessage,setPhotoMessage]=useState('');
+ const overviewPhoto=photos['cement-overview'];
+ async function choosePhoto(file:File){
+  setBusy(true);setDraft('');setKeepOutline(false);setPhotoMessage('');
+  try{setDraft(await prepareOverviewPhoto(file));}
+  catch(e){setPhotoMessage(e instanceof Error?e.message:'사진을 읽지 못했습니다.');}
+  finally{setBusy(false);}
+ }
+ async function savePhoto(){
+  if(busy||!draft||!overviewPhoto)return;
+  setBusy(true);setPhotoMessage('');
+  try{
+   const {data,error}=await supabase.rpc('hdc_v2_replace_cement_fft_overview',{p_jpeg:draft,p_show_outline:keepOutline,p_version:overviewPhoto.version});
+   if(error)throw error;
+   setPhotos(current=>({...current,'cement-overview':{...overviewPhoto,jpeg_base64:draft,show_outline:keepOutline,version:Number(data)}}));
+   setDraft('');setPhotoMessage('전경 사진을 저장했습니다.');
+  }catch(e){setPhotoMessage(typeof e==='object'&&e&&'message'in e?String(e.message):'전경 사진을 저장하지 못했습니다.');}
+  finally{setBusy(false);}
+ }
+
  const latestPhotoRecord=records.filter(record=>isCementFftNote(record.note))
   .sort((a,b)=>(b.updatedAt||b.date).localeCompare(a.updatedAt||a.date)||b.id.localeCompare(a.id))[0];
  const photoText=readCementFftPhotoText(latestPhotoRecord?.note||'');
@@ -74,9 +124,9 @@ export default function CementElevatorFft({records,onRecord,onStart}:{records:{i
   setLoading(true);setError(false);
   void (async()=>{
    try{
-    const {data,error}=await supabase.from('hdc_v2_fft_reference_photos').select('id,jpeg_base64').in('id',photoPoints.map(point=>point.id));
+    const {data,error}=await supabase.from('hdc_v2_fft_reference_photos').select('id,jpeg_base64,show_outline,version').in('id',photoPoints.map(point=>point.id));
     if(error)throw error;
-    if(active)setPhotos(Object.fromEntries((data||[]).map(row=>[row.id,row.jpeg_base64])));
+    if(active)setPhotos(Object.fromEntries((data||[]).map(row=>[row.id,row])));
    }catch{
     if(active)setError(true);
    }finally{
@@ -98,13 +148,30 @@ export default function CementElevatorFft({records,onRecord,onStart}:{records:{i
     const overview=point.id==='cement-overview';
     const caption=overview?photoText.overview:photoText.closeup;
     return <figure key={point.id}>
-    {photos[point.id]?<div className={point.id==='cement-overview'?'cement-fft-overview-frame':undefined}>
-     <img src={'data:image/jpeg;base64,'+photos[point.id]} alt={[point.title,overview?photoText.label:'',caption].filter(Boolean).join(' · ')} loading="lazy"/>
+    {photos[point.id]?<div className={overview&&overviewPhoto?.show_outline?'cement-fft-overview-frame':overview?'cement-fft-unmarked-frame':'cement-fft-sensor-frame'}>
+     <img src={'data:image/jpeg;base64,'+photos[point.id].jpeg_base64} alt={[point.title,overview?photoText.label:'FFT 측정기 위치',caption].filter(Boolean).join(' · ')} loading="lazy"/>
+     {overview&&overviewPhoto?.show_outline&&<OverviewOutline/>}
      {overview&&photoText.label&&<span className="cement-fft-overview-label" aria-hidden="true">{photoText.label}</span>}
+     {!overview&&<><span className="cement-fft-sensor-box" aria-hidden="true"/><span className="cement-fft-sensor-label" aria-hidden="true">FFT 측정기</span></>}
     </div>:<p role="status">{loading?'사진 조회 중…':'사진 조회 불가'}</p>}
     <figcaption><strong>{point.title}</strong>{caption&&<p>{caption}</p>}</figcaption>
    </figure>;})}
   </div>
+  {isOwner&&<DashboardDisclosure label="설비 전경 사진 교체">
+   <div className="ob-cost-form">
+    <label>새 전경 사진<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||!overviewPhoto} onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value='';if(file)void choosePhoto(file);}}/></label>
+    {draft&&<>
+     <label><input type="checkbox" checked={keepOutline} disabled={busy} onChange={e=>setKeepOutline(e.target.checked)}/> 같은 각도의 사진에 기존 영역 표시 유지</label>
+     <div className={keepOutline?'cement-fft-overview-frame':'cement-fft-unmarked-frame'}>
+      <img className="cement-fft-preview" src={'data:image/jpeg;base64,'+draft} alt="교체할 전경 사진 미리보기"/>
+      {keepOutline&&<OverviewOutline/>}
+     </div>
+     <div className="button-row"><button type="button" className="primary" disabled={busy} onClick={()=>void savePhoto()}>전경 사진 저장</button><button type="button" className="secondary" disabled={busy} onClick={()=>setDraft('')}>취소</button></div>
+    </>}
+    {photoMessage&&<p role="status">{photoMessage}</p>}
+    {photoMessage&&draft&&<button type="button" className="secondary" disabled={busy} onClick={()=>setAttempt(n=>n+1)}>최신 사진 조회</button>}
+   </div>
+  </DashboardDisclosure>}
   <h3>측정·판정 기준안</h3>
   <ol className="cm-metrics cbm-case-steps">
    <li><strong>측정점과 안전</strong><p>하부축에 가까운 고정 하우징의 단단하고 평평한 면을 사용합니다. 센서 설치·회수와 내부 확인은 정지·에너지 차단 및 잠금 후 실시하고, 측정 중 방호장치를 유지합니다.</p></li>
