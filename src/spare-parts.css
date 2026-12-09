@@ -2,3 +2,18 @@
 
 @media(max-width:620px){.mobile-nav{grid-template-columns:repeat(10,minmax(68px,1fr));overflow-x:auto;justify-content:initial}}
 .spare-editor{padding:20px;margin:16px 0;border:1px solid #abc6e8;background:#f3f8ff;border-radius:8px}.spare-editor fieldset{border:0;padding:0;margin:12px 0}.spare-editor textarea{min-height:90px;width:100%;border:1px solid #dce3e8;border-radius:6px;padding:10px;font:inherit}.spare-editor .form-grid{align-items:start;gap:16px;margin-bottom:16px}.spare-history{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fa;padding:14px;font:12px/1.8 inherit}.spare-row header>div:last-child{display:flex;align-items:center;gap:12px}
+
+.motor-repair-figure{margin:10px 0 14px;padding:14px;border:1px solid #d8e3ed;border-radius:9px;background:#f8fbff}
+.motor-repair-figure figcaption{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:#334c61;margin-bottom:10px}
+.motor-quote-key{--motor-bar-color:#23558a}
+.motor-actual-key{--motor-bar-color:#087666}
+.motor-repair-figure figcaption :is(.motor-quote-key,.motor-actual-key)::before{content:'';display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;background:var(--motor-bar-color)}
+.motor-repair-chart-scroll{overflow-x:auto}
+.motor-repair-chart{display:grid;grid-template-columns:3.25rem minmax(0,1fr);align-items:start;padding:8px 4px 2px;--motor-plot-height:178px}
+.motor-repair-axis{height:var(--motor-plot-height);display:flex;flex-direction:column;justify-content:space-between;text-align:right;padding-right:8px;color:#465f75;font-size:11px}
+.motor-repair-axis span{line-height:0}
+.motor-repair-columns{display:flex;background:repeating-linear-gradient(to top,#d9e4ee 0 1px,transparent 1px 25%) top/100% var(--motor-plot-height) no-repeat}
+.motor-repair-year{flex:1;min-width:0;text-align:center}
+.motor-repair-bars{height:var(--motor-plot-height);display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid #b8c9d9}
+.motor-repair-bar{display:block;width:25%;max-width:28px;background:var(--motor-bar-color);border-radius:3px 3px 0 0}
+.motor-repair-year-label{display:block;margin-top:5px;color:#334c61;font-size:11px}
