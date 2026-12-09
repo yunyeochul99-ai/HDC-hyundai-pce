@@ -12,12 +12,17 @@ const videos=[
  {id:'clip2',label:'14:06 촬영 영상',extension:'mp4',mime:'video/mp4',parts:4},
 ] as const;
 
+const fullVideos=[
+ {id:'full1',label:'13:55 촬영 영상',extension:'mp4',mime:'video/mp4',parts:85,duration:'10분 24초'},
+ {id:'full2',label:'14:06 촬영 영상',extension:'mp4',mime:'video/mp4',parts:86,duration:'10분 31초'},
+] as const;
+
 const recordings=[
  {id:'audio1',label:'13:55 촬영 음원',extension:'mp3',mime:'audio/mpeg',parts:60,duration:'10분 24초'},
  {id:'audio2',label:'14:06 촬영 음원',extension:'mp3',mime:'audio/mpeg',parts:60,duration:'10분 31초'},
 ] as const;
 
-type EvidenceAssetInfo=typeof assets[number]|typeof videos[number]|typeof recordings[number];
+type EvidenceAssetInfo=typeof assets[number]|typeof videos[number]|typeof fullVideos[number]|typeof recordings[number];
 
 function EvidenceAsset({asset}:{asset:EvidenceAssetInfo}){
  const [url,setUrl]=useState('');
@@ -26,6 +31,7 @@ function EvidenceAsset({asset}:{asset:EvidenceAssetInfo}){
  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);},[url]);
  const video=asset.extension==='mp4';
  const audio=asset.extension==='mp3';
+ const duration='duration' in asset?asset.duration:undefined;
  const [poster,setPoster]=useState('');
  useEffect(()=>{
   const client=supabase;
@@ -80,9 +86,9 @@ function EvidenceAsset({asset}:{asset:EvidenceAssetInfo}){
     </button>}
   </div>}
   {audio&&url&&<audio controls preload="metadata" aria-label={asset.label+" 전체 듣기"} src={url}/>}
-  {url?<strong>{asset.label}{audio&&<> · {asset.duration}</>}</strong>:
+  {url?<strong>{asset.label}{duration&&<> · {duration}</>}</strong>:
    <button type="button" className="secondary" disabled={loading} onClick={()=>void load()}>
-    {loading?'불러오는 중…':asset.label+(video?' 발췌 재생':audio?' 전체 듣기 · '+asset.duration:' 다운로드')}
+    {loading?'불러오는 중…':asset.label+(video?(duration?' 전체 재생 · '+duration:' 발췌 재생'):audio?' 전체 듣기 · '+duration:' 다운로드')}
    </button>}
   {error&&<p role="alert">자료 조회에 실패했습니다. 버튼을 눌러 다시 시도하세요.</p>}
  </div>;
@@ -92,15 +98,23 @@ export default function CementFftEvidence({isOwner}:{isOwner:boolean}){
  const [analysis,setAnalysis]=useState<string[]>([]);
  const [analysisFailed,setAnalysisFailed]=useState(false);
  const [audioReady,setAudioReady]=useState(false);
+ const [videoReady,setVideoReady]=useState(false);
  useEffect(()=>{
   const client=supabase;
   if(!client)return;
   let active=true;
   void (async()=>{
-   void Promise.all(recordings.map(recording=>client.from('hdc_v2_fft_evidence_chunks')
-    .select('part',{count:'exact',head:true}).eq('asset',recording.id)))
-    .then(results=>{if(active)setAudioReady(results.every((result,index)=>!result.error&&result.count===recordings[index].parts));})
-    .catch(()=>{});
+   async function checkFiles(items:readonly EvidenceAssetInfo[],setAvailable:(available:boolean)=>void){
+    try{
+     const results=await Promise.all(items.map(item=>client!.from('hdc_v2_fft_evidence_chunks')
+      .select('part',{count:'exact',head:true}).eq('asset',item.id)));
+     if(active)setAvailable(results.every((result,index)=>!result.error&&result.count===items[index].parts));
+    }catch{
+     if(active)setAvailable(false);
+    }
+   }
+   void checkFiles(recordings,setAudioReady);
+   void checkFiles(fullVideos,setVideoReady);
    try{
     const {data,error}=await client.from('hdc_v2_fft_evidence_chunks').select('payload').eq('asset','analysis').order('part');
     if(error||!data?.length)throw new Error('Missing analysis');
@@ -116,8 +130,8 @@ export default function CementFftEvidence({isOwner}:{isOwner:boolean}){
   <p>2026-12-09 · 시멘트 엘리베이터 하부축 베어링 하우징</p>
   <div className="button-row">{assets.map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
   <h4>현장 동영상</h4>
-  <p>영상은 1:00~1:12 발췌 구간입니다.{audioReady&&' 전체 음원은 촬영 시작부터 끝까지 들을 수 있습니다.'}</p>
-  <div className="fft-video-grid">{videos.map((asset,index)=><div key={asset.id} className="fft-video-card"><EvidenceAsset asset={asset}/>{audioReady&&<EvidenceAsset asset={recordings[index]}/>}</div>)}</div>
+  <p>{videoReady?'촬영 시작부터 끝까지 소리와 함께 재생합니다.':'영상은 1:00~1:12 발췌 구간입니다.'}{audioReady&&' 소리만 들으려면 전체 듣기를 선택하세요.'}</p>
+  <div className="fft-video-grid">{(videoReady?fullVideos:videos).map((asset,index)=><div key={asset.id} className="fft-video-card"><EvidenceAsset asset={asset}/>{audioReady&&<EvidenceAsset asset={recordings[index]}/>}</div>)}</div>
   <h4>영상 음성 분석</h4>
   {analysis.length?analysis.map(line=><p key={line}>{line.split(/(\d+(?:\.\d+)?\s*(?:Hz|초))/g).map((part,index)=>index%2?<strong key={index} className="fft-measurement-value">{part}</strong>:part)}</p>):<p role="status">{analysisFailed?"분석 결과 조회 불가":"분석 결과 조회 중…"}</p>}
   <CementFftComparison isOwner={isOwner}/>
