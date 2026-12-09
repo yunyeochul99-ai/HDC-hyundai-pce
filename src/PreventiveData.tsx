@@ -153,16 +153,19 @@ export function PreventiveImpact(){
   <details><summary>비교 근거 및 확인 사항</summary><p>{value.source}</p><p>{value.note}</p></details>
  </section>;
 }
-export function MaintenanceMethodCases({method,initial,onRecord,records}:{
+export function MaintenanceMethodCases({method,initial,onRecord,onInterviews,records}:{
  method:MaintenanceMethod;
  initial?:PreventiveDiagnosisData;
  onRecord:(id:string)=>void;
+ onInterviews?:()=>void;
  records:Row[];
 }){
  const {value,loading,error,reload}=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
  const cases=value?.methodCases?.[method]||[];
  return <section id="method-case-details" tabIndex={-1} className="card cm-panel" aria-label={method.toUpperCase()+' 사례'}>
-  <h2>{method.toUpperCase()} · 현장 보전 사례</h2>
+  <div className="section-title"><h2>{method.toUpperCase()} · 현장 보전 사례</h2>
+   {onInterviews&&<button type="button" className="secondary" onClick={onInterviews}>오늘 예방점검·일일 인터뷰 열기 ↗</button>}
+  </div>
   {error&&<p role="alert">사례 조회 실패 <button type="button" className="secondary" onClick={()=>void reload()}>다시 조회</button></p>}
   {!cases.length&&!error&&<p role="status">{loading?'사례 조회 중…':'등록된 사례가 없습니다.'}</p>}
   {cases.map(item=><article key={item.id} className="cm-item">
@@ -186,7 +189,7 @@ export function MaintenanceMethodCases({method,initial,onRecord,records}:{
 const overviewMethods=[
  ['cbm','상태보전','cbm'],
  ['tbm','주기보전','tbm'],
- ['dm','일상보전','inspection'],
+ ['dm','일상보전','dm'],
  ['ir','분해점검형 보전','ir'],
  ['pbm','계획사후보전','pbm'],
  ['ebm','긴급사후보전','completion'],
