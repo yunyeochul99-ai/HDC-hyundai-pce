@@ -58,7 +58,7 @@ export default function ManagementReport({workflow,activeIds,records,onRefresh,o
  const expanded=expandedEquipment===group.key;
  return <Fragment key={group.key}>
   <tr><td><button type="button" className="text-btn" aria-expanded={expanded} onClick={()=>setExpandedEquipment(expanded?undefined:group.key)}>{group.name} {group.code||'(코드 미등록)'}</button></td><td>{group.checks}</td><td>{group.done}</td><td>{f(group.cost)}</td></tr>
-  {expanded&&<tr><td colSpan={4}>
+  {expanded&&<tr className="report-equipment-records"><td colSpan={4}>
    {group.records.map(record=>
     <button key={record.id} type="button" className="record-item" onClick={()=>onOpenRecord(record.id)}>
      <span><strong>{record.title}</strong><br/><small>{record.type==='inspection'?'점검 · '+record.date:'완료 · '+normalizePlan(record.planning).actualEndAt.slice(0,10)}{record.assignee?' · '+record.assignee:''}</small></span>

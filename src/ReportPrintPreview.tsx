@@ -9,7 +9,7 @@ export default function ReportPrintPreview({onClose}:{onClose:()=>void}){
   const target=preview.current;
   if(source&&target){
    const copy=source.cloneNode(true) as HTMLElement;
-   copy.querySelector('.report-controls')?.remove();
+   copy.querySelectorAll('.report-controls,.report-equipment-records').forEach(element=>element.remove());
    copy.querySelectorAll('details').forEach(item=>{item.open=true;});
    copy.querySelectorAll('button').forEach(button=>{
     if(button.closest('td')&&!button.classList.contains('record-item'))button.replaceWith(document.createTextNode(button.textContent||''));
