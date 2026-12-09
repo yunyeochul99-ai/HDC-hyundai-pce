@@ -71,8 +71,8 @@ export function upcomingStatutoryPlans(plans:OpsPlan[],records:OpsRecord[],today
   .sort((a,b)=>a.due.localeCompare(b.due));
 }
 
-export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string,range:Horizon){
- const [start,end]=dateRange(today,range),inRange=(s:string)=>validForecastDate(s)&&s>=start&&s<=end;
+export function buildOperations(records:OpsRecord[],plans:OpsPlan[],today:string,range:Horizon,selectedPeriod?:readonly [string,string]){
+ const [start,end]=selectedPeriod??dateRange(today,range),inRange=(s:string)=>validForecastDate(s)&&s>=start&&s<=end;
  const open=records.filter(r=>r.type==='workorder'&&allowedStatus.has(r.status));
  const completed=records.filter(r=>r.type==='workorder'&&r.status==='완료');
  const workIds=new Set(open.map(r=>r.id));

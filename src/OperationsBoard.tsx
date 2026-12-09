@@ -45,7 +45,12 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const [historyQuery,setHistoryQuery]=useState('');
  const [historyEquipment,setHistoryEquipment]=useState('');
  const [historyPage,setHistoryPage]=useState(0);
- const board=buildOperations(records,plans,today,range);
+ const [reportPeriod,setReportPeriod]=useState<{year:string;month:string}|null>(null);
+ const reportYear=reportPeriod?.year??dateRange(today,range)[0].slice(0,4);
+ const reportMonth=reportPeriod?.month??(range==='year'||range==='nextYear'?'':today.slice(5,7));
+ const reportYears=[...new Set([today.slice(0,4),dateRange(today,'nextYear')[0].slice(0,4),dateRange(today,range)[0].slice(0,4),...records.flatMap(record=>[record.date,record.planning?.actualEndAt||'']).map(date=>date.slice(0,4)).filter(year=>/^20[0-9]{2}$/.test(year))])].sort().reverse();
+ const selectedPeriod=reportPeriod?dateRange(reportYear+'-'+(reportMonth||'01')+'-01',reportMonth?'month':'year'):undefined;
+ const board=buildOperations(records,plans,today,reportPeriod?(reportMonth?'month':'year'):range,selectedPeriod);
  const emergency=board.emergencyRepairs;
  const now=Date.now();
  const stopped=records.filter(record=>{
@@ -117,7 +122,16 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  return <div className="operations-board">
   <section className="card ob-executive" aria-label="대표 보고 요약">
    <div className="ob-head"><div><h2>생산 차질 대응 및 개선 효과</h2>
-    <p className="ob-period">{board.start} ~ {board.end}</p></div>
+    <div className="ob-history-shortcuts" role="group" aria-label="생산 차질 대응 및 개선 효과 조회 기간">
+     <label>연도 <select value={reportYear} onChange={e=>{setReportPeriod({year:e.target.value,month:reportMonth});setHistoryPage(0);}}>
+      {reportYears.map(year=><option key={year} value={year}>{year}년</option>)}
+     </select></label>
+     <label>월 <select value={reportMonth} onChange={e=>{setReportPeriod({year:reportYear,month:e.target.value});setHistoryPage(0);}}>
+      <option value="">전체</option>
+      {Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')).map(month=><option key={month} value={month}>{Number(month)}월</option>)}
+     </select></label>
+    </div>
+    <p className="ob-period" aria-live="polite">{board.start} ~ {board.end}</p></div>
    </div>
    <div className="ob-executive-grid">
    <section className="ob-priority-section ob-priority-production" aria-labelledby="ob-production-now">
@@ -243,7 +257,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
   </section>
   <section className="card ob-action" aria-label="생산 차질 대응 현황">
    <div className="ob-head"><div><h2>생산 차질 대응 현황</h2></div>
-    <div className="filter-tabs" role="group" aria-label="조회 기간">{(Object.keys(ranges) as Horizon[]).map(r=><button key={r} type="button" aria-pressed={r===range} className={r===range?'selected':''} onClick={()=>{setRange(r);setExpanded(false);if(r==='nextYear')setView('statutory');}}>{ranges[r]}</button>)}</div>
+    <div className="filter-tabs" role="group" aria-label="조회 기간">{(Object.keys(ranges) as Horizon[]).map(r=><button key={r} type="button" aria-pressed={!reportPeriod&&r===range} className={!reportPeriod&&r===range?'selected':''} onClick={()=>{setReportPeriod(null);setRange(r);setExpanded(false);if(r==='nextYear')setView('statutory');}}>{ranges[r]}</button>)}</div>
     <button className="secondary" onClick={()=>onGo('orders')}>작업계획·승인 보기</button></div>
    <div className="filter-tabs" role="group" aria-label="점검 구분">
     <button className="ob-focus-tab" aria-pressed={view==='focus'} onClick={()=>selectView('focus')}>생산 차질 조기경보 <span>{board.earlyWarnings.length+board.unlinked.length}건</span></button>
@@ -264,7 +278,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     {visibleUnlinked.length>0&&<><h3>불량 점검 · 후속 조치 연결 확인</h3>{visibleUnlinked.map(r=>task(r,'조치 작업 연결 확인'))}</>}
     {!board.earlyWarnings.length&&!board.unlinked.length&&<p className="ob-empty">등록된 생산 차질 조기경보가 없습니다.</p>}
     <button className="text-btn" onClick={()=>onGo('issues')}>주요 이슈 확인·접수 연결 ↗</button></>}
-   {(view==='periodic'||view==='statutory')&&<><p className="ob-period">{ranges[range]} 일정{range!=='nextYear'?' 및 이전 미해소 기한':''}</p>
+   {(view==='periodic'||view==='statutory')&&<><p className="ob-period">{reportPeriod?board.start+' ~ '+board.end:ranges[range]} 일정{reportPeriod||range!=='nextYear'?' 및 이전 미해소 기한':''}</p>
     {[view==='statutory'?'법정 검사':'예방정비'].map(source=>{const rows=view==='statutory'?legal:preventive;return <section key={source}><h3>{source} · {rows.length}건</h3>
     {list(rows).map(p=><button type="button" key={p.id} className="ob-line" onClick={()=>onPlan(p.id)}><span><strong>{p.label}</strong><small>{p.equipment}{source==='예방정비'?' · '+intervalLabel(p.interval,p.unit):' · 등록 검사일'}</small></span><span><b>{p.due<today?'기한 경과 · ':''}{p.due}</b><small>{p.activeIds.length?'기존 작업 연결':'예정 · 미접수'}{p.baseline?' · 기준 '+p.baseline:''}</small></span></button>)}
     {!rows.length&&<p className="ob-empty">표시 기간에 근거가 갖춰진 일정이 없습니다.</p>}</section>;})}
