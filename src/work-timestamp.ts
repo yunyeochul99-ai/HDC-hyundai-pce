@@ -1,0 +1,1 @@
+export function validWorkTimestamp(value:string){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return false;const d=new Date(value+'+09:00');return Number.isFinite(d.getTime())&&new Date(d.getTime()+9*3600000).toISOString().slice(0,16)===value;}
