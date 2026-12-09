@@ -33,8 +33,8 @@ export function PlanFields({value,onChange,isAdmin,policy,status='접수',mode='
   {mode!=='planning'&&<>  <div className="planning-section-head"><h3><ShieldCheck size={17}/>실행·복구 확인</h3><span className="facility-review-label">시설팀 확인</span></div><div className="planning-checks">{([['safetyChecked','작업 전 현장 안전절차 확인'],['functionChecked','복구 후 기능 시험 확인'],['qualityChecked','제품 품질 요구사항 확인'],['productionHandedOver','생산 담당자 인계 확인']] as const).map(([key,label])=><label key={key}><input data-save-field={key} type="checkbox" checked={p[key]} onChange={e=>change(key,e.target.checked)}/>{label}</label>)}</div><p className="planning-help">완료 처리에는 위 확인과 실제 시간·비용 입력이 필요합니다. 비용이 없으면 0원을 명시합니다.</p>
 </>}
   {mode!=='planning'&&(['고장수리','긴급사후보전'].includes(p.category)?<FailureResultFields value={p} onChange={onChange}/>:<div className="form-grid">
-   <label>실제 설비 정지 시작<input data-save-field="downtimeStartAt" type="datetime-local" value={p.downtimeStartAt||''} onChange={e=>change('downtimeStartAt',e.target.value)}/></label>
-   <label>생산 재가동 확인 시각<input data-save-field="downtimeEndAt" type="datetime-local" value={p.downtimeEndAt||''} onChange={e=>change('downtimeEndAt',e.target.value)}/></label>
+   <label><input type="checkbox" checked={p.downtimeNone===true} onChange={e=>onChange(e.target.checked?{...p,downtimeNone:true,downtimeStartAt:'',downtimeEndAt:''}:{...p,downtimeNone:false})}/> 설비 정지 없음</label><label>실제 설비 정지 시작<input disabled={p.downtimeNone} data-save-field="downtimeStartAt" type="datetime-local" value={p.downtimeStartAt||''} onChange={e=>change('downtimeStartAt',e.target.value)}/></label>
+   <label>생산 재가동 확인 시각<input disabled={p.downtimeNone} data-save-field="downtimeEndAt" type="datetime-local" value={p.downtimeEndAt||''} onChange={e=>change('downtimeEndAt',e.target.value)}/></label>
   </div>)}
   {a.warnings.length>0&&<ul className="planning-warnings">{a.warnings.filter(w=>mode!=='planning'||!w.includes('정비 시작·종료 시각')).map(w=><li key={w}><TriangleAlert size={14}/>{w}</li>)}</ul>}{a.errors.length>0&&<div className="planning-errors" role="status"><b>저장 전 확인</b><ul>{a.errors.map(e=><li key={e}>{e}</li>)}</ul></div>}
  </section>;

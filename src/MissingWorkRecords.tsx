@@ -13,7 +13,7 @@ function missingFields(record:Row):Gap[]{
  if(!validWorkTimestamp(plan?.actualStartAt||''))fields.push({label:'실제 시작'});
  if(!validWorkTimestamp(plan?.actualEndAt||''))fields.push({label:'실제 종료'});
  if(plan?.actualCost==null)fields.push({label:'실제 비용',field:'actualCost'});
- if(plan?.productionImpact||plan?.downtimeStartAt||plan?.downtimeEndAt){
+ if(!plan?.downtimeNone&&(plan?.productionImpact||plan?.downtimeStartAt||plan?.downtimeEndAt)){
   const minutes=workIntervalMinutes(plan.downtimeStartAt||'',plan.downtimeEndAt||'');
   if(minutes===null||minutes<0)fields.push({label:'설비 정지·재가동 시각',field:'downtimeStartAt'});
  }

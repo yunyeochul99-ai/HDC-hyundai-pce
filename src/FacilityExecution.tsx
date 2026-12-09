@@ -4,7 +4,7 @@ import {ExecutionFields} from './MaintenanceCompletion';
 import FacilityAfterPhotos,{type PhotoRecord} from './FacilityAfterPhotos';
 import {assessPlan,normalizePlan,workIntervalMinutes,type MaintenancePolicy,type WorkPlan} from './maintenance';
 
-const fields=['actualStartAt','actualEndAt','actualCost','safetyChecked','functionChecked','qualityChecked','productionHandedOver','installInspection','installInspectionDate','installNote','installTrainingChecked','cmAfterMinutes','cmEvidence','cmWaitAfterMinutes','cmWorkersAfter','failurePart','failureCause','failureRemedy','failureEvidence','failureCauseStatus','downtimeStartAt','downtimeEndAt'] as const;
+const fields=['actualStartAt','actualEndAt','actualCost','safetyChecked','functionChecked','qualityChecked','productionHandedOver','installInspection','installInspectionDate','installNote','installTrainingChecked','cmAfterMinutes','cmEvidence','cmWaitAfterMinutes','cmWorkersAfter','failurePart','failureCause','failureRemedy','failureEvidence','failureCauseStatus','downtimeStartAt','downtimeEndAt','downtimeNone'] as const;
 type ExecutionRecord=PhotoRecord&{planning?:WorkPlan;status:string};
 export default function FacilityExecution({record,policy,onSaved,showAfterPhotos,startAtCompletion=false}:{record:ExecutionRecord;policy:MaintenancePolicy;onSaved:(r:ExecutionRecord)=>void;showAfterPhotos:boolean;startAtCompletion?:boolean}){
  const [open,setOpen]=useState(startAtCompletion),[status,setStatus]=useState<'진행'|'완료'>(startAtCompletion?'완료':'진행');

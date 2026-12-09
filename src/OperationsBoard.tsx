@@ -105,7 +105,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const completedEvidence=completed.map(record=>{
   const plan=record.planning;
   const missingCost=plan?.actualCost==null;
-  const missingDowntime=workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'')===null;
+  const missingDowntime=!plan?.downtimeNone&&workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'')===null;
   const field=missingCost?'actualCost':plan?.downtimeStartAt?'downtimeEndAt':'downtimeStartAt';
   return {record,missingCost,missingDowntime,field} as const;
  });
@@ -177,7 +177,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      {visibleEvidence.map(({record,missingCost,missingDowntime,field})=>{
       const missing=[missingCost&&'실제 비용',missingDowntime&&'설비 정지·재가동 시각'].filter(Boolean).join(' · ');
       return <button key={record.id} type="button" className="ob-urgent-record" onClick={()=>missing&&isOwner?onEvidenceEdit(record.id,field):onRecord(record.id)}>
-       <b>{record.title}</b><small>{missing?`${missing} 미기록`:'비용·정지시간 기록 있음'}</small>
+       <b>{record.title}</b><small>{missing?`${missing} 미기록`:record.planning?.downtimeNone?'비용 기록 있음 · 설비 정지 없음':'비용·정지시간 기록 있음'}</small>
        <small>{missingDowntime&&!isOwner?'정지·재가동 기록 열기 ↗':missing&&isOwner?'근거 입력 ↗':'기록 보기 ↗'}</small>
       </button>;
      })}
@@ -226,7 +226,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     {!historyRows.length&&<p>조회 조건에 맞는 완료 작업이 없습니다.</p>}
     {historyRows.slice(firstHistoryIndex,firstHistoryIndex+historyPageSize).map(({record,date,hasActualDate})=>{
      const plan=record.planning;
-     const downtime=workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
+     const downtime=plan?.downtimeNone?0:workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
      return <div key={record.id} className="ob-history-item">
       {task(record,<><b>{hasActualDate?'완료':'등록일 기준'} · {date}</b><small>{downtime!==null&&downtime>0?`기록된 설비 정지 ${num(downtime)}분`:'실제 설비 정지시간 미확인'}</small><small>{plan?.approvalNote?.trim()?'검토·승인 근거 있음':'검토·승인 근거 미기입'}</small></>)}
       {isOwner&&<button type="button" className="text-btn" onClick={()=>onEvidenceEdit(record.id,'approvalNote')}>구두 보고·조치 근거 기록 ↗</button>}
