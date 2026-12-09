@@ -6,16 +6,26 @@ const assets=[
  {id:'pdf',label:'측정 보고서 PDF',extension:'pdf',mime:'application/pdf',parts:5},
  {id:'vibration',label:'측정기 Vibration 원본',extension:'Vibration',mime:'application/octet-stream',parts:7},
  {id:'xls',label:'측정 데이터 Excel',extension:'xls',mime:'application/vnd.ms-excel',parts:21},
+] as const;
+const videos=[
  {id:'clip1',label:'13:55 촬영 영상',extension:'mp4',mime:'video/mp4',parts:4},
  {id:'clip2',label:'14:06 촬영 영상',extension:'mp4',mime:'video/mp4',parts:4},
 ] as const;
 
-function EvidenceAsset({asset}:{asset:typeof assets[number]}){
+const recordings=[
+ {id:'audio1',label:'13:55 촬영 음원',extension:'mp3',mime:'audio/mpeg',parts:60,duration:'10분 24초'},
+ {id:'audio2',label:'14:06 촬영 음원',extension:'mp3',mime:'audio/mpeg',parts:60,duration:'10분 31초'},
+] as const;
+
+type EvidenceAssetInfo=typeof assets[number]|typeof videos[number]|typeof recordings[number];
+
+function EvidenceAsset({asset}:{asset:EvidenceAssetInfo}){
  const [url,setUrl]=useState('');
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState(false);
  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);},[url]);
  const video=asset.extension==='mp4';
+ const audio=asset.extension==='mp3';
  const [poster,setPoster]=useState('');
  useEffect(()=>{
   const client=supabase;
@@ -29,17 +39,25 @@ function EvidenceAsset({asset}:{asset:typeof assets[number]}){
   return()=>{active=false;};
  },[asset.id,video]);
  async function load(){
-  if(!supabase)return;
+  const client=supabase;
+  if(!client)return;
   setLoading(true);
   setError(false);
   try{
-   const {data,error}=await supabase.from('hdc_v2_fft_evidence_chunks').select('part,payload').eq('asset',asset.id).order('part');
-   if(error||!data||data.length!==asset.parts||data.some((row,index)=>row.part!==index))throw new Error('Incomplete evidence');
+   const batchSize=12;
+   const batches=await Promise.all(Array.from({length:Math.ceil(asset.parts/batchSize)},(_,index)=>{
+    const first=index*batchSize;
+    return client.from('hdc_v2_fft_evidence_chunks').select('part,payload').eq('asset',asset.id)
+     .gte('part',first).lt('part',first+batchSize).order('part');
+   }));
+   if(batches.some(batch=>batch.error))throw new Error('Evidence request failed');
+   const data=batches.flatMap(batch=>batch.data??[]);
+   if(data.length!==asset.parts||data.some((row,index)=>row.part!==index))throw new Error('Incomplete evidence');
    const bytes=Uint8Array.from(atob(data.map(row=>row.payload).join('')),character=>character.charCodeAt(0));
    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
    const contents=await new Response(stream).arrayBuffer();
    const objectUrl=URL.createObjectURL(new Blob([contents],{type:asset.mime}));
-   if(video)setUrl(objectUrl);
+   if(video||audio)setUrl(objectUrl);
    else{
     const link=document.createElement('a');
     link.href=objectUrl;
@@ -53,7 +71,7 @@ function EvidenceAsset({asset}:{asset:typeof assets[number]}){
    setLoading(false);
   }
  }
- return <div className={video?'fft-video-card':undefined}>
+ return <div className={audio?'fft-full-audio':undefined}>
   {video&&<div className="fft-video-preview">
    {url?<video controls playsInline preload="metadata" aria-label={asset.label} src={url} poster={poster||undefined}/>:
     <button type="button" disabled={loading} onClick={()=>void load()} aria-label={asset.label+' 불러오기'}>
@@ -61,9 +79,10 @@ function EvidenceAsset({asset}:{asset:typeof assets[number]}){
      <span className="fft-video-play" aria-hidden="true">▶</span>
     </button>}
   </div>}
-  {url?<strong>{asset.label}</strong>:
+  {audio&&url&&<audio controls preload="metadata" aria-label={asset.label+" 전체 듣기"} src={url}/>}
+  {url?<strong>{asset.label}{audio&&<> · {asset.duration}</>}</strong>:
    <button type="button" className="secondary" disabled={loading} onClick={()=>void load()}>
-    {loading?'불러오는 중…':asset.label+(video?' 발췌 재생':' 다운로드')}
+    {loading?'불러오는 중…':asset.label+(video?' 발췌 재생':audio?' 전체 듣기 · '+asset.duration:' 다운로드')}
    </button>}
   {error&&<p role="alert">자료 조회에 실패했습니다. 버튼을 눌러 다시 시도하세요.</p>}
  </div>;
@@ -90,10 +109,10 @@ export default function CementFftEvidence({isOwner}:{isOwner:boolean}){
  return <section aria-labelledby="cement-fft-evidence">
   <h3 id="cement-fft-evidence">FFT 측정 원본과 동영상 분석</h3>
   <p>2026-12-09 · 시멘트 엘리베이터 하부축 베어링 하우징</p>
-  <div className="button-row">{assets.slice(0,3).map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
+  <div className="button-row">{assets.map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
   <h4>현장 동영상</h4>
-  <p>두 영상의 1:00~1:12 구간을 재생할 수 있습니다.</p>
-  <div className="fft-video-grid">{assets.slice(3).map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
+  <p>영상은 1:00~1:12 발췌 구간이며, 전체 음원은 촬영 시작부터 끝까지 들을 수 있습니다.</p>
+  <div className="fft-video-grid">{videos.map((asset,index)=><div key={asset.id} className="fft-video-card"><EvidenceAsset asset={asset}/><EvidenceAsset asset={recordings[index]}/></div>)}</div>
   <h4>영상 음성 분석</h4>
   {analysis.length?analysis.map(line=><p key={line}>{line.split(/(\d+(?:\.\d+)?\s*(?:Hz|초))/g).map((part,index)=>index%2?<strong key={index} className="fft-measurement-value">{part}</strong>:part)}</p>):<p role="status">{analysisFailed?"분석 결과 조회 불가":"분석 결과 조회 중…"}</p>}
   <CementFftComparison isOwner={isOwner}/>
