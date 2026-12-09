@@ -95,3 +95,9 @@
 .ob-case-steps>div{padding:10px 12px;border:1px solid #d9e4ee;border-radius:8px;background:#f6f9fc}
 .ob-case-steps dt{font-weight:700;color:#153b60}
 .ob-case-steps dd{margin:3px 0 0}
+.ob-history-shortcuts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.ob-production-history{scroll-margin-top:84px;margin-top:12px}
+.ob-history-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin-top:10px}
+.ob-history-filters label{display:grid;gap:4px;min-width:0}
+.ob-history-filters :is(input,select){min-width:0;width:100%;padding:7px}
+.ob-history-pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0}

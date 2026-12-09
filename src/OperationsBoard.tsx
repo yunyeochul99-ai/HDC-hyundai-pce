@@ -39,6 +39,11 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const [expanded,setExpanded]=useState(false);
  const [evidenceView,setEvidenceView]=useState<'missing'|'all'>('missing');
  const emergencyTab=useRef<HTMLButtonElement>(null);
+ const historyPanel=useRef<HTMLDetailsElement>(null);
+ const [historyPeriod,setHistoryPeriod]=useState('selected');
+ const [historyQuery,setHistoryQuery]=useState('');
+ const [historyEquipment,setHistoryEquipment]=useState('');
+ const [historyPage,setHistoryPage]=useState(0);
  const board=buildOperations(records,plans,today,range);
  const emergency=board.emergencyRepairs;
  const now=Date.now();
@@ -49,7 +54,26 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const stoppedIds=new Set(stopped.map(record=>record.id));
  const impactReported=board.focus.map(({record})=>record)
   .filter(record=>record.planning?.productionImpact&&!stoppedIds.has(record.id));
- const responses=completedProductionResponses(records,board.start,board.end,today);
+ const allResponses=completedProductionResponses(records,'0001-01-01',today,today);
+ const responses=allResponses.filter(({date})=>date>=board.start&&date<=board.end);
+ const historyYears=[...new Set(allResponses.map(({date})=>date.slice(0,4)))];
+ const historyEquipmentOptions=[...new Set(allResponses.map(({record})=>record.equipmentName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+ const historyTerms=historyQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const historyRows=(historyPeriod==='selected'?responses:allResponses).filter(({record,date})=>{
+  const searchable=[record.title,record.equipmentName,record.equipmentId,record.assignee,date].join(' ').toLowerCase();
+  return (historyPeriod==='all'||historyPeriod==='selected'||date.startsWith(historyPeriod))
+   &&(!historyEquipment||record.equipmentName===historyEquipment)
+   &&historyTerms.every(term=>searchable.includes(term));
+ });
+ const historyPageSize=10;
+ const lastHistoryPage=Math.max(0,Math.ceil(historyRows.length/historyPageSize)-1);
+ const currentHistoryPage=Math.min(historyPage,lastHistoryPage);
+ const firstHistoryIndex=currentHistoryPage*historyPageSize;
+ function openHistory(period:string){
+  setHistoryPeriod(period);setHistoryQuery('');setHistoryEquipment('');setHistoryPage(0);
+  const panel=historyPanel.current;
+  if(panel){panel.open=true;panel.querySelector('summary')?.focus({preventScroll:true});panel.scrollIntoView({block:'start'});}
+ }
  const recovery=board.recheck.filter(record=>{
   const day=record.planning?.actualEndAt?.slice(0,10)||'';
   return day>=board.start&&day<=board.end;
@@ -94,19 +118,10 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    {impactReported.length>0&&<details className="ob-disclosure"><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
     {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b><small>다음 확인 · {workStep(record)}</small></>))}
    </details>}
-   <details className="ob-disclosure ob-production-history">
-    <summary>완료된 생산 차질 대응 {responses.length}건</summary>
-    {!responses.length&&<p>선택 기간에 생산 영향이 표시된 완료 작업이 없습니다.</p>}
-    {responses.map(({record,date,hasActualDate})=>{
-     const plan=record.planning;
-     const downtime=workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
-     return <div key={record.id} className="ob-history-item">
-      {task(record,<><b>{hasActualDate?'완료':'등록일 기준'} · {date}</b><small>{downtime!==null&&downtime>0?`기록된 설비 정지 ${num(downtime)}분`:'실제 설비 정지시간 미확인'}</small><small>{plan?.approvalNote?.trim()?'검토·승인 근거 있음':'검토·승인 근거 미기입'}</small></>)}
-      {isOwner&&<button type="button" className="text-btn" onClick={()=>onEvidenceEdit(record.id,'approvalNote')}>구두 보고·조치 근거 기록 ↗</button>}
-     </div>;
-    })}
-    {isOwner&&responses.length>0&&<ProductionDelayEstimate titleOptions={responses.map(({record})=>({id:record.id,title:record.title}))}/>}
-   </details>
+   <div className="ob-history-shortcuts">
+    <button type="button" className="secondary" onClick={()=>openHistory('selected')}>완료된 생산 차질 대응 {responses.length}건</button>
+    <button type="button" className="text-btn" onClick={()=>openHistory('all')}>이력 전체 보기 ↗</button>
+   </div>
    <div className="ob-cards">
     <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong>
      {emergency.slice(0,2).map(record=><button key={record.id} type="button" className="ob-urgent-record" onClick={()=>onRecord(record.id)}>
@@ -163,6 +178,36 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    </details>
    </section>
    </div>
+   <details className="ob-disclosure ob-production-history" ref={historyPanel}>
+    <summary>생산 차질 대응 이력</summary>
+    <div className="pm-controls ob-history-filters">
+     <label>조회 기간<select value={historyPeriod} onChange={e=>{setHistoryPeriod(e.target.value);setHistoryPage(0);}}>
+      <option value="selected">선택 기간 ({board.start} ~ {board.end})</option>
+      <option value="all">전체 기간</option>
+      {historyYears.map(year=><option key={year} value={year}>{year}년</option>)}
+     </select></label>
+     <label>설비<select value={historyEquipment} onChange={e=>{setHistoryEquipment(e.target.value);setHistoryPage(0);}}>
+      <option value="">전체 설비</option>{historyEquipmentOptions.map(name=><option key={name}>{name}</option>)}
+     </select></label>
+     <label>이력 검색<input type="search" placeholder="작업명·설비코드·담당자" value={historyQuery} onChange={e=>{setHistoryQuery(e.target.value);setHistoryPage(0);}}/></label>
+    </div>
+    <p role="status">검색 결과 {historyRows.length}건{historyRows.length>0&&` · ${firstHistoryIndex+1}~${Math.min(firstHistoryIndex+historyPageSize,historyRows.length)}건 표시`}</p>
+    {!historyRows.length&&<p>조회 조건에 맞는 완료 작업이 없습니다.</p>}
+    {historyRows.slice(firstHistoryIndex,firstHistoryIndex+historyPageSize).map(({record,date,hasActualDate})=>{
+     const plan=record.planning;
+     const downtime=workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
+     return <div key={record.id} className="ob-history-item">
+      {task(record,<><b>{hasActualDate?'완료':'등록일 기준'} · {date}</b><small>{downtime!==null&&downtime>0?`기록된 설비 정지 ${num(downtime)}분`:'실제 설비 정지시간 미확인'}</small><small>{plan?.approvalNote?.trim()?'검토·승인 근거 있음':'검토·승인 근거 미기입'}</small></>)}
+      {isOwner&&<button type="button" className="text-btn" onClick={()=>onEvidenceEdit(record.id,'approvalNote')}>구두 보고·조치 근거 기록 ↗</button>}
+     </div>;
+    })}
+    {lastHistoryPage>0&&<div className="button-row ob-history-pagination">
+     <button type="button" className="secondary" disabled={currentHistoryPage===0} onClick={()=>setHistoryPage(currentHistoryPage-1)}>이전</button>
+     <span>{currentHistoryPage+1} / {lastHistoryPage+1} 페이지</span>
+     <button type="button" className="secondary" disabled={currentHistoryPage===lastHistoryPage} onClick={()=>setHistoryPage(currentHistoryPage+1)}>다음</button>
+    </div>}
+    {isOwner&&historyRows.length>0&&<ProductionDelayEstimate titleOptions={historyRows.map(({record})=>({id:record.id,title:record.title}))}/>}
+   </details>
    <details className="ob-disclosure ob-loss" id="loss-case"><summary>과거 대응 사례 · B/P 믹서 수리 중 외부 레미콘 사용</summary>
     <dl className="ob-case-steps">
      <div><dt>발생 상황</dt><dd>B/P 믹서 수리 기간에 자체 생산 차질이 발생했습니다.</dd></div>
