@@ -21,3 +21,9 @@
 .maintenance-case-card>.tag{margin-bottom:0}
 .maintenance-case-link{margin-top:auto;padding-top:4px;color:#135947;font-weight:700}
 #method-case-details,#cbm-case-featured{scroll-margin-top:84px}
+
+.cement-fft-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0}
+.cement-fft-photos figure{margin:0;border:1px solid #d3e0e8;border-radius:8px;overflow:hidden;background:#f6f9fb}
+.cement-fft-photos img{display:block;width:100%;height:clamp(240px,36vw,420px);object-fit:contain;background:#e6ebef}
+.cement-fft-photos figcaption,.cement-fft-photos figure>p{padding:10px}
+.cement-fft-photos figcaption p{margin:5px 0 0}
