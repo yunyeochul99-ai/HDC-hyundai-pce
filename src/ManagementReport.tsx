@@ -38,6 +38,13 @@ export default function ManagementReport({workflow,activeIds,records,onRefresh,o
  const tick=day(start||now());while(start&&iso(tick)<=end){const key=period==='연도별'?iso(tick).slice(0,7):iso(tick);if(!groups.has(key))groups.set(key,{checks:0,done:0,cost:0});tick.setUTCDate(tick.getUTCDate()+1);}
  checks.forEach(r=>{const k=period==='연도별'?r.date.slice(0,7):r.date;const g=groups.get(k);if(g)g.checks++;});
  completed.forEach(r=>{const p=normalizePlan(r.planning),date=p.actualEndAt.slice(0,10)||r.date,k=period==='연도별'?date.slice(0,7):date;const g=groups.get(k);if(g){g.done++;g.cost+=p.actualCost||0;}});
+ const rowsByMonth=new Map<string,Array<[string,{checks:number;done:number;cost:number}]>>();
+ for(const [date,totals] of groups){
+  const month=date.slice(0,7);
+  const rows=rowsByMonth.get(month)||[];
+  rows.push([date,totals]);
+  rowsByMonth.set(month,rows);
+ }
  const equipmentGroups=new Map<string,{key:string;name:string;code:string;checks:number;done:number;cost:number;records:ReportRecord[]}>();
  for(const record of [...checks,...completed]){
   const code=record.equipmentId?.trim()||'';
@@ -66,5 +73,16 @@ export default function ManagementReport({workflow,activeIds,records,onRefresh,o
     </button>)}
   </td></tr>}
  </Fragment>;
-})}</tbody></table></div>:<p>이 기간에 저장된 실적이 없습니다.</p>}<div className="report-source">점검·접수는 기록일, 계획은 계획일, 완료는 실제 종료일 기준입니다. 실제 종료일이 없는 기존 완료 기록은 완료 실적에서 제외합니다. 현재 저장된 상태를 집계하며 과거 시점의 승인·진행 상태를 복원하지 않습니다. 보관 삭제·기기 임시 저장·과거 원장 자료는 제외합니다. 작업시간은 생산 손실시간과 다르며 실제 생산량 손실을 추정하지 않습니다. 기록 수정 시 재조회하면 보고서에 반영됩니다.</div></section><WorkflowKpi events={workflow} start={start} end={end} activeIds={activeIds}/><section className="card"><DashboardDisclosure label={(period==='연도별'?'월별':'일자별')+' 실적'}><div className="table-wrap"><table><thead><tr><th>기간</th><th>점검</th><th>완료</th><th>등록 실제 비용(원)</th></tr></thead><tbody>{[...groups].map(([k,g])=><tr key={k}><td>{k}</td><td>{g.checks}</td><td>{g.done}</td><td>{f(g.cost)}</td></tr>)}</tbody></table></div></DashboardDisclosure></section></div>;
+})}</tbody></table></div>:<p>이 기간에 저장된 실적이 없습니다.</p>}<div className="report-source">점검·접수는 기록일, 계획은 계획일, 완료는 실제 종료일 기준입니다. 실제 종료일이 없는 기존 완료 기록은 완료 실적에서 제외합니다. 현재 저장된 상태를 집계하며 과거 시점의 승인·진행 상태를 복원하지 않습니다. 보관 삭제·기기 임시 저장·과거 원장 자료는 제외합니다. 작업시간은 생산 손실시간과 다르며 실제 생산량 손실을 추정하지 않습니다. 기록 수정 시 재조회하면 보고서에 반영됩니다.</div></section><WorkflowKpi events={workflow} start={start} end={end} activeIds={activeIds}/><section className="card"><DashboardDisclosure label={(period==='연도별'?'월별':'일자별')+' 실적'}><div className="table-wrap"><table><thead><tr><th>기간</th><th>점검</th><th>완료</th><th>등록 실제 비용(원)</th></tr></thead>{[...rowsByMonth].map(([month,rows])=>{
+ const subtotal=rows.reduce((sum,[,row])=>({
+  checks:sum.checks+row.checks,done:sum.done+row.done,cost:sum.cost+row.cost,
+ }),{checks:0,done:0,cost:0});
+ return <tbody key={month}>
+  {rows.map(([date,totals])=><tr key={date}><td>{date}</td><td>{f(totals.checks)}</td><td>{f(totals.done)}</td><td>{f(totals.cost)}</td></tr>)}
+  {period!=='연도별'&&<tr className="report-month-subtotal">
+   <th scope="row">{month.slice(0,4)}년 {Number(month.slice(5))}월 소계</th>
+   <td>{f(subtotal.checks)}건</td><td>{f(subtotal.done)}건</td><td>{f(subtotal.cost)}원</td>
+  </tr>}
+ </tbody>;
+})}</table></div></DashboardDisclosure></section></div>;
 }
