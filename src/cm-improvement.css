@@ -4,3 +4,8 @@
 
 /* Confidential cost badges remain readable without altering other status tags. */
 .cm-panel .tag.confidential-cost-label{font-size:clamp(.8125rem,2.1vw,1rem);font-weight:750;vertical-align:middle}
+
+.cbm-case-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px;padding:0;list-style:none}
+.cbm-case-steps>li{border:1px solid #cfe1de;background:#f1f8f6;border-radius:8px;padding:12px}
+.cbm-case-steps p{margin:5px 0 0}
+.cbm-case-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
