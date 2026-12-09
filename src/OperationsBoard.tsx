@@ -29,9 +29,9 @@ function ProductionDelayEstimate({titleOptions}:{titleOptions:{id:string;title:s
  </details>;
 }
 
-export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterActions,onIntake,onEvidenceEdit}:{
+export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterProductionEffects,afterActions,onIntake,onEvidenceEdit}:{
  records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string)=>void;onPlan:(id:string)=>void;
- onGo:(tab:string)=>void;onIntake:(view:'오늘 예방점검'|'이상 접수')=>void;costCase:ReactNode;isOwner:boolean;afterActions?:ReactNode;
+ onGo:(tab:string)=>void;onIntake:(view:'오늘 예방점검'|'이상 접수')=>void;costCase:ReactNode;isOwner:boolean;afterProductionEffects?:ReactNode;afterActions?:ReactNode;
  onEvidenceEdit:(id:string,field:'actualCost'|'downtimeStartAt'|'downtimeEndAt'|'approvalNote')=>void;
 }){
  const [range,setRange]=useState<Horizon>('month');
@@ -247,6 +247,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     </dl>
     <HistoricalLossCard/>{costCase}</details>
   </section>
+  {afterProductionEffects}
   <section className="card ob-daily" aria-label="오늘 설비보전 업무">
    <h2>오늘 할 일</h2>
    <div className="button-row">
