@@ -64,7 +64,7 @@ type ReferencePhoto={id:string;jpeg_base64:string;show_outline:boolean;version:n
 
 function OverviewOutline(){
  return <svg className="cement-fft-outline" viewBox="0 0 100 93" preserveAspectRatio="none" aria-hidden="true">
-  <path d="M54.4 6 L63.3 2.8 L64.1 6.2 L65 9.9 L61.7 10.6 L61.8 19.3 L62.1 24.8 L61.8 31 L61.5 36 L62.4 49 L62.4 57.8 L58.3 57.8 L57.8 49 L57.6 38.5 L56.6 36.6 L57.8 31 L58.3 24.6 L58.1 15.1 L56.4 12.1 L54.3 8.1 Z"/>
+  <path d="M54.4 6 L63.3 2.8 L64.1 6.2 L65 9.9 L61.7 10.6 L62.4 72.1 L57.2 72.1 L57.2 13.2 L56.4 12.1 L54.3 8.1 Z"/>
  </svg>;
 }
 
