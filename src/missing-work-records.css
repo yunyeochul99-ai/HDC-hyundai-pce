@@ -1,14 +1,13 @@
+.missing-work-status{display:flex;align-items:center;justify-content:space-between;gap:8px}
 @media screen{
- .card.missing-work-attention{
-  background-color:#fff8e9;
-  border-color:#c58b34;
-  animation:missing-work-attention 1.8s ease-in-out 3;
- }
+ .card.missing-work-attention{background-color:#fff8e9;border-color:#c58b34}
+ .card.missing-work-pulse{animation:missing-work-attention 2s ease-in-out infinite}
  @keyframes missing-work-attention{
-  0%,100%{background-color:#fff8e9}
-  50%{background-color:#ffedbf}
+  0%,100%{background-color:#fff8e9;border-color:#c58b34}
+  50%{background-color:#ffe2a0;border-color:#a76112}
  }
 }
 @media (prefers-reduced-motion:reduce){
- .card.missing-work-attention{animation:none}
+ .card.missing-work-pulse{animation:none}
+ .missing-work-animation-control{display:none}
 }

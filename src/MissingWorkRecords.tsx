@@ -25,6 +25,7 @@ export default function MissingWorkRecords({records,userName,isOwner,onOpen}:{
 }){
  const [assignee,setAssignee]=useState(isOwner||!userName.trim()?'all':'mine');
  const [limit,setLimit]=useState(8);
+ const [animate,setAnimate]=useState(true);
  const rows=records.flatMap(record=>{
   const fields=missingFields(record);
   return fields.length?[{record,fields}]:[];
@@ -36,7 +37,7 @@ export default function MissingWorkRecords({records,userName,isOwner,onOpen}:{
  }
  const mine=userName.trim();
  const visible=rows.filter(({record})=>assignee==='all'||record.assignee.trim()===(assignee==='mine'?mine:assignee.slice(7)));
- return <section className={visible.length?"card cm-panel missing-work-attention":"card cm-panel"} aria-labelledby="missing-work-title">
+ return <section className={visible.length?("card cm-panel missing-work-attention"+(animate?" missing-work-pulse":"")):"card cm-panel"} aria-labelledby="missing-work-title">
   <div className="section-title"><h2 id="missing-work-title">담당자별 미입력 작업</h2>
    <label>담당자 <select value={assignee} onChange={event=>{setAssignee(event.target.value);setLimit(8);}}>
     <option value="all">전체 담당자 · {rows.length}건</option>
@@ -45,7 +46,10 @@ export default function MissingWorkRecords({records,userName,isOwner,onOpen}:{
      <option key={name} value={'person:'+name}>{name||'담당 미지정'} · {count}건</option>)}
    </select></label>
   </div>
-  <p role="status">보완할 작업 {visible.length}건</p>
+  <div className="missing-work-status">
+   <p role="status">보완할 작업 {visible.length}건</p>
+   {visible.length>0&&<button type="button" className="text-btn missing-work-animation-control" onClick={()=>setAnimate(value=>!value)}>{animate?'깜박임 끄기':'깜박임 켜기'}</button>}
+  </div>
   {visible.length===0?<p>선택한 담당자의 미입력 작업이 없습니다.</p>:visible.slice(0,limit).map(({record,fields})=>
    <button key={record.id} type="button" className="record-item" onClick={()=>onOpen(record.id,fields[0].field)}>
     <span><strong>{record.title}</strong><br/>
