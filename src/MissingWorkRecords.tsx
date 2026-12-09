@@ -1,3 +1,4 @@
+import './missing-work-records.css';
 import {useState} from 'react';
 import {validWorkTimestamp,workIntervalMinutes,type WorkPlan} from './maintenance';
 
@@ -35,7 +36,7 @@ export default function MissingWorkRecords({records,userName,isOwner,onOpen}:{
  }
  const mine=userName.trim();
  const visible=rows.filter(({record})=>assignee==='all'||record.assignee.trim()===(assignee==='mine'?mine:assignee.slice(7)));
- return <section className="card cm-panel" aria-labelledby="missing-work-title">
+ return <section className={visible.length?"card cm-panel missing-work-attention":"card cm-panel"} aria-labelledby="missing-work-title">
   <div className="section-title"><h2 id="missing-work-title">담당자별 미입력 작업</h2>
    <label>담당자 <select value={assignee} onChange={event=>{setAssignee(event.target.value);setLimit(8);}}>
     <option value="all">전체 담당자 · {rows.length}건</option>

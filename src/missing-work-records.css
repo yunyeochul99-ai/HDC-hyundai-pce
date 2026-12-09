@@ -1,0 +1,14 @@
+@media screen{
+ .card.missing-work-attention{
+  background-color:#fff8e9;
+  border-color:#c58b34;
+  animation:missing-work-attention 1.8s ease-in-out 3;
+ }
+ @keyframes missing-work-attention{
+  0%,100%{background-color:#fff8e9}
+  50%{background-color:#ffedbf}
+ }
+}
+@media (prefers-reduced-motion:reduce){
+ .card.missing-work-attention{animation:none}
+}
