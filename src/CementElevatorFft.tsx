@@ -8,6 +8,48 @@ const photoPoints=[
  {id:'cement-point-closeup',title:'하부 베어링 하우징 확대',description:'사진의 부착점은 평탄도·강성·밀착 상태를 현장에서 확인한 뒤 확정합니다.'},
 ];
 
+const photoTextFields=[
+ {key:'label',title:'사진 위 표시 문구',max:32,fallback:'시멘트 엘리베이터'},
+ {key:'overview',title:'설비 전경 설명',max:180,fallback:photoPoints[0].description},
+ {key:'closeup',title:'하부 측정점 설명',max:180,fallback:photoPoints[1].description},
+] as const;
+
+type PhotoTextKey=(typeof photoTextFields)[number]['key'];
+export type CementFftPhotoText=Record<PhotoTextKey,string>;
+export const isCementFftNote=(note:string)=>note.split('\n').includes('[PDM:cement-elevator-fft]');
+const photoTextPrefix=(title:string)=>title+' · ';
+const matchesPhotoText=(line:string)=>photoTextFields.some(field=>line.startsWith(photoTextPrefix(field.title)));
+
+export function readCementFftPhotoText(note:string):CementFftPhotoText{
+ const lines=note.split('\n');
+ return Object.fromEntries(photoTextFields.map(field=>{
+  const prefix=photoTextPrefix(field.title);
+  const line=lines.find(entry=>entry.startsWith(prefix));
+  return [field.key,line===undefined?field.fallback:line.slice(prefix.length)];
+ })) as CementFftPhotoText;
+}
+
+export function stripCementFftPhotoText(note:string){
+ return note.split('\n').filter(line=>!matchesPhotoText(line)).join('\n');
+}
+
+export function writeCementFftPhotoText(note:string,text:CementFftPhotoText){
+ const memo=stripCementFftPhotoText(note);
+ const marker=isCementFftNote(memo)?'':'[PDM:cement-elevator-fft]\n';
+ return marker+photoTextFields.map(field=>photoTextPrefix(field.title)+text[field.key]).join('\n')+'\n'+memo;
+}
+
+export function CementFftPhotoTextFields({note,onChange}:{note:string;onChange:(note:string)=>void}){
+ const text=readCementFftPhotoText(note);
+ return <fieldset className="facility-review" aria-label="FFT 사진 문구">
+  <legend>FFT 사진 문구 수정</legend>
+  <p className="footnote">작업을 서버에 저장하면 수정한 문구가 FFT 화면에 표시됩니다.</p>
+  {photoTextFields.map(field=><label key={field.key}>{field.title}
+   <input type="text" maxLength={field.max} value={text[field.key]} onChange={e=>onChange(writeCementFftPhotoText(note,{...text,[field.key]:e.target.value}))}/>
+  </label>)}
+ </fieldset>;
+}
+
 const focusGuide:DataGuide={
  id:'cement-elevator-fft',
  equipmentId:'USR-CEMENT-ELEVATOR',
@@ -18,11 +60,15 @@ const focusGuide:DataGuide={
  proof:'동일 속도·부하에서 반복 충격음 추세를 비교합니다. 충격 횟수만으로 고장 원인이나 운전 가능 여부를 확정하지 않습니다.',
 };
 
-export default function CementElevatorFft({records,onRecord,onStart}:{records:{id:string;title:string;status:string;date:string}[];onRecord:(id:string)=>void;onStart:(guide:DataGuide)=>void}){
+export default function CementElevatorFft({records,onRecord,onStart}:{records:{id:string;title:string;status:string;date:string;note:string;updatedAt?:string}[];onRecord:(id:string)=>void;onStart:(guide:DataGuide,evidence?:string)=>void}){
  const [photos,setPhotos]=useState<Record<string,string>>({});
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState(false);
  const [attempt,setAttempt]=useState(0);
+ const latestPhotoRecord=records.filter(record=>isCementFftNote(record.note))
+  .sort((a,b)=>(b.updatedAt||b.date).localeCompare(a.updatedAt||a.date)||b.id.localeCompare(a.id))[0];
+ const photoText=readCementFftPhotoText(latestPhotoRecord?.note||'');
+
  useEffect(()=>{
   let active=true;
   setLoading(true);setError(false);
@@ -43,18 +89,21 @@ export default function CementElevatorFft({records,onRecord,onStart}:{records:{i
  return <section className="card cm-panel" aria-labelledby="cement-fft-focus">
   <div className="section-title">
    <div><span className="priority-inspection-label">예방점검 1순위 · 현장 확인 대기</span><h2 id="cement-fft-focus">시멘트 엘리베이터 · 반복 충격음 집중점검</h2></div>
-   <button type="button" className="primary" onClick={()=>onStart(focusGuide)}>측정·후속 점검 초안 작성</button>
+   <button type="button" className="primary" onClick={()=>onStart(focusGuide,photoTextFields.map(field=>photoTextPrefix(field.title)+photoText[field.key]).join('\n'))}>측정·후속 점검 초안 작성</button>
   </div>
   <p>고무벨트·버킷 계통에서 주기적인 ‘딱딱’ 소음이 관찰됐습니다. 고장 시 자재 조달과 수리가 길어질 수 있어 우선 추적합니다. 충격 원인과 정량 경보 기준은 현장 확인 대기입니다.</p>
   {error&&<p role="alert">측정 사진을 불러오지 못했습니다. <button type="button" className="secondary" onClick={()=>setAttempt(n=>n+1)}>다시 조회</button></p>}
   <div className="cement-fft-photos">
-   {photoPoints.map(point=><figure key={point.id}>
+   {photoPoints.map(point=>{
+    const overview=point.id==='cement-overview';
+    const caption=overview?photoText.overview:photoText.closeup;
+    return <figure key={point.id}>
     {photos[point.id]?<div className={point.id==='cement-overview'?'cement-fft-overview-frame':undefined}>
-     <img src={'data:image/jpeg;base64,'+photos[point.id]} alt={point.title+' · '+point.description} loading="lazy"/>
-     {point.id==='cement-overview'&&<span className="cement-fft-overview-label" aria-hidden="true">시멘트 엘리베이터</span>}
+     <img src={'data:image/jpeg;base64,'+photos[point.id]} alt={[point.title,overview?photoText.label:'',caption].filter(Boolean).join(' · ')} loading="lazy"/>
+     {overview&&photoText.label&&<span className="cement-fft-overview-label" aria-hidden="true">{photoText.label}</span>}
     </div>:<p role="status">{loading?'사진 조회 중…':'사진 조회 불가'}</p>}
-    <figcaption><strong>{point.title}</strong><p>{point.description}</p></figcaption>
-   </figure>)}
+    <figcaption><strong>{point.title}</strong>{caption&&<p>{caption}</p>}</figcaption>
+   </figure>;})}
   </div>
   <h3>측정·판정 기준안</h3>
   <ol className="cm-metrics cbm-case-steps">

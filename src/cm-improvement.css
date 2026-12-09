@@ -30,5 +30,5 @@
 
 .cement-fft-overview-frame{position:relative;width:min(100%,328px);aspect-ratio:1050/1300;margin-inline:auto;overflow:hidden}
 .cement-fft-photos .cement-fft-overview-frame img{width:100%;height:auto;object-fit:initial}
-.cement-fft-overview-label{position:absolute;top:16%;right:38%;border:1px solid #fff;border-radius:5px;padding:4px 7px;background:#173f6b;color:white;font-size:clamp(.69rem,1.6vw,.85rem);font-weight:800;white-space:nowrap;box-shadow:0 1px 4px #0005}
+.cement-fft-overview-label{position:absolute;top:16%;right:38%;border:1px solid #fff;border-radius:5px;padding:4px 7px;background:#173f6b;color:white;font-size:clamp(.69rem,1.6vw,.85rem);font-weight:800;max-width:58%;overflow-wrap:anywhere;box-shadow:0 1px 4px #0005}
 .cement-fft-overview-label::after{content:'';position:absolute;top:50%;left:100%;width:12px;height:3px;background:#fff;box-shadow:1px 1px 2px #0008}
