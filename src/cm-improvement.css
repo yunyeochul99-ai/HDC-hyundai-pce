@@ -9,3 +9,5 @@
 .cbm-case-steps>li{border:1px solid #cfe1de;background:#f1f8f6;border-radius:8px;padding:12px}
 .cbm-case-steps p{margin:5px 0 0}
 .cbm-case-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+
+.tag.cbm-case-label{font-size:1rem;font-weight:800;line-height:1.35;padding:4px 9px;margin-bottom:6px}

@@ -145,7 +145,7 @@ export function ConditionBasedCasePreview({initial,onOpen}:{initial?:PreventiveD
  if(!item)return null;
  return <section className="card cm-panel">
   <div className="section-title">
-   <div><span className="tag green">상태보전 사례</span><h2>{item.guide.title}</h2><p>{item.summary}</p></div>
+   <div><span className="tag green cbm-case-label">상태보전 사례</span><h2>{item.guide.title}</h2><p>{item.summary}</p></div>
    <button type="button" className="secondary" onClick={onOpen}>조치 흐름과 근거 보기 ↗</button>
   </div>
   <p><strong>생산·품질 보호</strong> · {item.impact}</p>
@@ -155,7 +155,7 @@ export function ConditionBasedCasePreview({initial,onOpen}:{initial?:PreventiveD
 function ConditionBasedCaseDetails({item,onStart,onInterviews}:{item:ConditionBasedCase;onStart:(guide:DataGuide)=>void;onInterviews:()=>void}){
  return <section className="card cm-panel">
   <div className="section-title">
-   <div><span className="tag green">상태보전 사례</span><h2>{item.guide.title}</h2><p>{item.summary}</p></div>
+   <div><span className="tag green cbm-case-label">상태보전 사례</span><h2>{item.guide.title}</h2><p>{item.summary}</p></div>
   </div>
   <ol className="cm-metrics cbm-case-steps">
    {item.steps.map(step=><li key={step.title}><strong>{step.title}</strong><p>{step.description}</p></li>)}
