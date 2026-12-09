@@ -9,6 +9,7 @@ const photoPoints=[
 ];
 
 const photoTextFields=[
+ {key:'condition',title:'상태점검 내용',max:500,fallback:'고무벨트·버킷 계통에서 주기적인 ‘딱딱’ 소음이 관찰됐습니다. 고장 시 자재 조달과 수리가 길어질 수 있어 우선 추적합니다. 충격 원인과 정량 경보 기준은 현장 확인 대기입니다.'},
  {key:'label',title:'사진 위 표시 문구',max:32,fallback:'시멘트 엘리베이터'},
  {key:'overview',title:'설비 전경 설명',max:180,fallback:photoPoints[0].description},
  {key:'closeup',title:'하부 측정점 설명',max:180,fallback:photoPoints[1].description},
@@ -41,11 +42,13 @@ export function writeCementFftPhotoText(note:string,text:CementFftPhotoText){
 
 export function CementFftPhotoTextFields({note,onChange}:{note:string;onChange:(note:string)=>void}){
  const text=readCementFftPhotoText(note);
- return <fieldset className="facility-review" aria-label="FFT 사진 문구">
-  <legend>FFT 사진 문구 수정</legend>
-  <p className="footnote">작업을 서버에 저장하면 수정한 문구가 FFT 화면에 표시됩니다.</p>
+ return <fieldset className="facility-review" aria-label="FFT 상태점검 내용 및 사진 문구">
+  <legend>FFT 상태점검 내용 및 사진 문구 수정</legend>
+  <p className="footnote">작업을 서버에 저장하면 상태점검 내용과 사진 문구가 FFT 화면에 표시됩니다.</p>
   {photoTextFields.map(field=><label key={field.key}>{field.title}
-   <input type="text" maxLength={field.max} value={text[field.key]} onChange={e=>onChange(writeCementFftPhotoText(note,{...text,[field.key]:e.target.value}))}/>
+   {field.key==='condition'
+    ? <textarea rows={3} maxLength={field.max} value={text.condition} onChange={e=>onChange(writeCementFftPhotoText(note,{...text,condition:e.target.value.replace(/\r?\n/g,' ')}))}/>
+    : <input type="text" maxLength={field.max} value={text[field.key]} onChange={e=>onChange(writeCementFftPhotoText(note,{...text,[field.key]:e.target.value}))}/>}
   </label>)}
  </fieldset>;
 }
@@ -141,7 +144,7 @@ export default function CementElevatorFft({records,onRecord,onStart,isOwner}:{is
    <div><span className="priority-inspection-label">예방점검 1순위 · 현장 확인 대기</span><h2 id="cement-fft-focus">시멘트 엘리베이터 · 반복 충격음 집중점검</h2></div>
    <button type="button" className="primary" onClick={()=>onStart(focusGuide,photoTextFields.map(field=>photoTextPrefix(field.title)+photoText[field.key]).join('\n'))}>측정·후속 점검 초안 작성</button>
   </div>
-  <p>고무벨트·버킷 계통에서 주기적인 ‘딱딱’ 소음이 관찰됐습니다. 고장 시 자재 조달과 수리가 길어질 수 있어 우선 추적합니다. 충격 원인과 정량 경보 기준은 현장 확인 대기입니다.</p>
+  <p><strong>상태점검 내용</strong> · {photoText.condition.trim()||'미기입'}</p>
   {error&&<p role="alert">측정 사진을 불러오지 못했습니다. <button type="button" className="secondary" onClick={()=>setAttempt(n=>n+1)}>다시 조회</button></p>}
   <div className="cement-fft-photos">
    {photoPoints.map(point=>{
