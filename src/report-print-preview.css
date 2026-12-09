@@ -1,0 +1,9 @@
+.report-print-dialog{width:min(940px,94vw);max-height:90vh;padding:16px;border:1px solid #b8cbd8;border-radius:10px;color:#1b2c35;background:#fff}
+.report-print-dialog::backdrop{background:#172b43a8}
+.report-print-actions{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.report-print-actions h2{margin:0}
+@media print{
+ body:has(.report-print-dialog[open]) #root *:not(:has(.report-print-dialog)):not(.report-print-dialog):not(.report-print-dialog *){display:none!important}
+ .report-print-dialog[open]{position:static!important;inset:auto!important;width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important}
+ .report-print-dialog::backdrop,.report-print-actions{display:none!important}
+}
