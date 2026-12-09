@@ -49,7 +49,10 @@ export default function CementElevatorFft({records,onRecord,onStart}:{records:{i
   {error&&<p role="alert">측정 사진을 불러오지 못했습니다. <button type="button" className="secondary" onClick={()=>setAttempt(n=>n+1)}>다시 조회</button></p>}
   <div className="cement-fft-photos">
    {photoPoints.map(point=><figure key={point.id}>
-    {photos[point.id]?<img src={'data:image/jpeg;base64,'+photos[point.id]} alt={point.title+' · '+point.description} loading="lazy"/>:<p role="status">{loading?'사진 조회 중…':'사진 조회 불가'}</p>}
+    {photos[point.id]?<div className={point.id==='cement-overview'?'cement-fft-overview-frame':undefined}>
+     <img src={'data:image/jpeg;base64,'+photos[point.id]} alt={point.title+' · '+point.description} loading="lazy"/>
+     {point.id==='cement-overview'&&<span className="cement-fft-overview-label" aria-hidden="true">시멘트 엘리베이터</span>}
+    </div>:<p role="status">{loading?'사진 조회 중…':'사진 조회 불가'}</p>}
     <figcaption><strong>{point.title}</strong><p>{point.description}</p></figcaption>
    </figure>)}
   </div>
