@@ -92,8 +92,8 @@ type NavSection={id:string;label:string;items:string[]};
 type NavGroup={id:string;label:string;mobile:string;icon:string;items:string[];sections?:NavSection[]};
 const navGroups:NavGroup[]=[
  {id:'work',label:'발견·접수·실행',mobile:'작업',icon:'check',items:['issues','inspection','safety','orders','completion']},
- {id:'preventive',label:'예방·진단·재발방지',mobile:'진단',icon:'tool',items:['statutory','tbm','cbm','dm','ir','pdm','fft','pbm','cm','mp','training'],sections:[
-  {id:'planned',label:'계획보전 · TBM / CBM / DM / IR',items:['statutory','tbm','cbm','dm','ir','pdm','fft']},
+ {id:'preventive',label:'예방·진단·재발방지',mobile:'진단',icon:'tool',items:['statutory','tbm','cbm','dm','ir','fft','pdm','pbm','cm','mp','training'],sections:[
+  {id:'planned',label:'계획보전 · TBM / CBM / DM / IR',items:['statutory','tbm','cbm','dm','ir','fft','pdm']},
   {id:'pbm',label:'계획사후보전 · PBM',items:['pbm']},
   {id:'cm',label:'개량보전 · CM / 보전예방 · MP',items:['cm','mp']},
   {id:'training',label:'현장 교육',items:['training']}
