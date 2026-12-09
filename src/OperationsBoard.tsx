@@ -1,7 +1,7 @@
 import {HistoricalLossCard} from './PreventiveData';
 import {CostEvidence} from './CostEvidence';
 import {useRef,useState,type ReactNode} from 'react';
-import {buildOperations,completedProductionResponses,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
+import {buildOperations,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
 import './operations-board.css';
 const num=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
@@ -40,7 +40,8 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const [evidenceView,setEvidenceView]=useState<'missing'|'all'>('missing');
  const emergencyTab=useRef<HTMLButtonElement>(null);
  const historyPanel=useRef<HTMLDetailsElement>(null);
- const [historyPeriod,setHistoryPeriod]=useState('selected');
+ const [historyPeriod,setHistoryPeriod]=useState<'selected'|'all'|'year'|'month'|'week'>('selected');
+ const [historyPeriodStart,setHistoryPeriodStart]=useState('');
  const [historyQuery,setHistoryQuery]=useState('');
  const [historyEquipment,setHistoryEquipment]=useState('');
  const [historyPage,setHistoryPage]=useState(0);
@@ -56,12 +57,20 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
   .filter(record=>record.planning?.productionImpact&&!stoppedIds.has(record.id));
  const allResponses=completedProductionResponses(records,'0001-01-01',today,today);
  const responses=allResponses.filter(({date})=>date>=board.start&&date<=board.end);
- const historyYears=[...new Set(allResponses.map(({date})=>date.slice(0,4)))];
+ const historyBuckets=new Map<string,string>();
+ if(historyPeriod!=='selected'&&historyPeriod!=='all'){
+  for(const {date} of allResponses){
+   const [start,end]=dateRange(date,historyPeriod);
+   historyBuckets.set(start,end);
+  }
+ }
+ const selectedHistoryStart=historyBuckets.has(historyPeriodStart)?historyPeriodStart:historyBuckets.keys().next().value;
+ const selectedHistoryEnd=selectedHistoryStart?historyBuckets.get(selectedHistoryStart):undefined;
  const historyEquipmentOptions=[...new Set(allResponses.map(({record})=>record.equipmentName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
  const historyTerms=historyQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
  const historyRows=(historyPeriod==='selected'?responses:allResponses).filter(({record,date})=>{
   const searchable=[record.title,record.equipmentName,record.equipmentId,record.assignee,date].join(' ').toLowerCase();
-  return (historyPeriod==='all'||historyPeriod==='selected'||date.startsWith(historyPeriod))
+  return (historyPeriod==='all'||historyPeriod==='selected'||(!!selectedHistoryStart&&!!selectedHistoryEnd&&date>=selectedHistoryStart&&date<=selectedHistoryEnd))
    &&(!historyEquipment||record.equipmentName===historyEquipment)
    &&historyTerms.every(term=>searchable.includes(term));
  });
@@ -69,8 +78,8 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const lastHistoryPage=Math.max(0,Math.ceil(historyRows.length/historyPageSize)-1);
  const currentHistoryPage=Math.min(historyPage,lastHistoryPage);
  const firstHistoryIndex=currentHistoryPage*historyPageSize;
- function openHistory(period:string){
-  setHistoryPeriod(period);setHistoryQuery('');setHistoryEquipment('');setHistoryPage(0);
+ function openHistory(period:'selected'|'all'){
+  setHistoryPeriod(period);setHistoryPeriodStart('');setHistoryQuery('');setHistoryEquipment('');setHistoryPage(0);
   const panel=historyPanel.current;
   if(panel){panel.open=true;panel.querySelector('summary')?.focus({preventScroll:true});panel.scrollIntoView({block:'start'});}
  }
@@ -181,11 +190,19 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    <details className="ob-disclosure ob-production-history" ref={historyPanel}>
     <summary>생산 차질 대응 이력</summary>
     <div className="pm-controls ob-history-filters">
-     <label>조회 기간<select value={historyPeriod} onChange={e=>{setHistoryPeriod(e.target.value);setHistoryPage(0);}}>
+     <label>조회 단위<select value={historyPeriod} onChange={e=>{setHistoryPeriod(e.target.value as typeof historyPeriod);setHistoryPeriodStart('');setHistoryPage(0);}}>
       <option value="selected">선택 기간 ({board.start} ~ {board.end})</option>
       <option value="all">전체 기간</option>
-      {historyYears.map(year=><option key={year} value={year}>{year}년</option>)}
+      <option value="year">연도별</option>
+      <option value="month">월별</option>
+      <option value="week">주별</option>
      </select></label>
+     {historyPeriod!=='selected'&&historyPeriod!=='all'&&<label>{historyPeriod==='year'?'연도':historyPeriod==='month'?'월':'주간'} 선택
+      <select value={selectedHistoryStart??''} disabled={!historyBuckets.size} onChange={e=>{setHistoryPeriodStart(e.target.value);setHistoryPage(0);}}>
+       {!historyBuckets.size&&<option value="">기록 없음</option>}
+       {[...historyBuckets].map(([start,end])=><option key={start} value={start}>{historyPeriod==='year'?start.slice(0,4)+'년':historyPeriod==='month'?start.slice(0,4)+'년 '+Number(start.slice(5,7))+'월':start+' ~ '+end}</option>)}
+      </select>
+     </label>}
      <label>설비<select value={historyEquipment} onChange={e=>{setHistoryEquipment(e.target.value);setHistoryPage(0);}}>
       <option value="">전체 설비</option>{historyEquipmentOptions.map(name=><option key={name}>{name}</option>)}
      </select></label>
