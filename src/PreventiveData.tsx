@@ -24,7 +24,21 @@ type ConditionBasedCase={
  impact:string;
  sources:string[];
 };
-type PreventiveDiagnosisData={reviewedAt:string;notice:string;items:ProposalItem[];priority?:DataGuide;conditionBasedCase?:ConditionBasedCase};
+type MaintenanceMethod='tbm'|'cbm'|'dm'|'ir'|'pbm'|'ebm'|'cm'|'mp';
+type MaintenanceCase={
+ id:string;
+ title:string;
+ status:string;
+ trigger:string;
+ action:string;
+ effect:string;
+ documentDate?:string;
+ workDate?:string;
+ sources:string[];
+ pending?:string;
+ recordId?:string;
+};
+type PreventiveDiagnosisData={reviewedAt:string;notice:string;items:ProposalItem[];priority?:DataGuide;conditionBasedCase?:ConditionBasedCase;methodCases?:Partial<Record<MaintenanceMethod,MaintenanceCase[]>>};
 export function PriorityInspection({initial,records,onRecord,onOpen,onStart}:{initial?:PreventiveDiagnosisData;records:Row[];onRecord:(id:string)=>void;onOpen?:()=>void;onStart?:(guide:DataGuide)=>void}){
  const section=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
  const guide=section.value?.priority;
@@ -139,6 +153,36 @@ export function PreventiveImpact(){
   <details><summary>비교 근거 및 확인 사항</summary><p>{value.source}</p><p>{value.note}</p></details>
  </section>;
 }
+export function MaintenanceMethodCases({method,initial,onRecord,records}:{
+ method:MaintenanceMethod;
+ initial?:PreventiveDiagnosisData;
+ onRecord:(id:string)=>void;
+ records:Row[];
+}){
+ const {value,loading,error,reload}=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
+ const cases=value?.methodCases?.[method]||[];
+ return <section className="card cm-panel" aria-label={method.toUpperCase()+' 사례'}>
+  <h2>{method.toUpperCase()} · 현장 보전 사례</h2>
+  {error&&<p role="alert">사례 조회 실패 <button type="button" className="secondary" onClick={()=>void reload()}>다시 조회</button></p>}
+  {!cases.length&&!error&&<p role="status">{loading?'사례 조회 중…':'등록된 사례가 없습니다.'}</p>}
+  {cases.map(item=><article key={item.id} className="cm-item">
+   <span className="tag green cbm-case-label">{item.status}</span>
+   <h3>{item.title}</h3>
+   <ol className="cm-metrics cbm-case-steps">
+    <li><strong>판단 근거</strong><p>{item.trigger}</p></li>
+    <li><strong>작업·대책</strong><p>{item.action}</p></li>
+    <li><strong>생산·품질 효과</strong><p>{item.effect}</p></li>
+   </ol>
+   {(item.documentDate||item.workDate)&&<p>{item.documentDate&&<>품의일 <time dateTime={item.documentDate}>{item.documentDate}</time></>}{item.documentDate&&item.workDate&&' · '}{item.workDate&&<>작업일 <time dateTime={item.workDate}>{item.workDate}</time></>}</p>}
+   <DashboardDisclosure label="원본 근거와 확인 사항">
+    <ul>{item.sources.map(source=><li key={source}>{source}</li>)}</ul>
+    {item.pending&&<p><strong>확인 대기</strong> · {item.pending}</p>}
+   </DashboardDisclosure>
+   {item.recordId&&records.some(record=>record.id===item.recordId)&&<button type="button" className="secondary" onClick={()=>onRecord(item.recordId!)}>기존 작업 기록 열기 ↗</button>}
+  </article>)}
+ </section>;
+}
+
 export function ConditionBasedCasePreview({initial,onOpen}:{initial?:PreventiveDiagnosisData;onOpen:()=>void}){
  const {value}=useSeedSection<PreventiveDiagnosisData>('preventiveDiagnosis',initial);
  const item=value?.conditionBasedCase;
