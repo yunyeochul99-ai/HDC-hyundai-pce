@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {supabase} from './backend';
+import CementFftComparison from './CementFftComparison';
 
 const assets=[
  {id:'pdf',label:'측정 보고서 PDF',extension:'pdf',mime:'application/pdf',parts:5},
@@ -15,6 +16,18 @@ function EvidenceAsset({asset}:{asset:typeof assets[number]}){
  const [error,setError]=useState(false);
  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);},[url]);
  const video=asset.extension==='mp4';
+ const [poster,setPoster]=useState('');
+ useEffect(()=>{
+  const client=supabase;
+  if(!video||!client)return;
+  let active=true;
+  void (async()=>{
+   const {data,error}=await client.from('hdc_v2_fft_evidence_chunks')
+    .select('payload').eq('asset',asset.id+'-poster').eq('part',0).maybeSingle();
+   if(active&&!error&&data?.payload.startsWith('/9j/'))setPoster('data:image/jpeg;base64,'+data.payload);
+  })();
+  return()=>{active=false;};
+ },[asset.id,video]);
  async function load(){
   if(!supabase)return;
   setLoading(true);
@@ -40,8 +53,15 @@ function EvidenceAsset({asset}:{asset:typeof assets[number]}){
    setLoading(false);
   }
  }
- return <div>
-  {url?<video controls playsInline preload="metadata" aria-label={asset.label} src={url} style={{width:'100%',maxWidth:400}}/>:
+ return <div className={video?'fft-video-card':undefined}>
+  {video&&<div className="fft-video-preview">
+   {url?<video controls playsInline preload="metadata" aria-label={asset.label} src={url} poster={poster||undefined}/>:
+    <button type="button" disabled={loading} onClick={()=>void load()} aria-label={asset.label+' 불러오기'}>
+     {poster&&<img src={poster} alt={asset.label+'의 첫 장면'}/>}
+     <span className="fft-video-play" aria-hidden="true">▶</span>
+    </button>}
+  </div>}
+  {url?<strong>{asset.label}</strong>:
    <button type="button" className="secondary" disabled={loading} onClick={()=>void load()}>
     {loading?'불러오는 중…':asset.label+(video?' 발췌 재생':' 다운로드')}
    </button>}
@@ -49,7 +69,7 @@ function EvidenceAsset({asset}:{asset:typeof assets[number]}){
  </div>;
 }
 
-export default function CementFftEvidence(){
+export default function CementFftEvidence({isOwner}:{isOwner:boolean}){
  const [analysis,setAnalysis]=useState<string[]>([]);
  const [analysisFailed,setAnalysisFailed]=useState(false);
  useEffect(()=>{
@@ -73,8 +93,9 @@ export default function CementFftEvidence(){
   <div className="button-row">{assets.slice(0,3).map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
   <h4>현장 동영상</h4>
   <p>두 영상의 1:00~1:12 구간을 재생할 수 있습니다.</p>
-  <div className="button-row">{assets.slice(3).map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
+  <div className="fft-video-grid">{assets.slice(3).map(asset=><EvidenceAsset key={asset.id} asset={asset}/>)}</div>
   <h4>영상 음성 분석</h4>
-  {analysis.length?analysis.map(line=><p key={line}>{line}</p>):<p role="status">{analysisFailed?"분석 결과 조회 불가":"분석 결과 조회 중…"}</p>}
+  {analysis.length?analysis.map(line=><p key={line}>{line.split(/(\d+(?:\.\d+)?\s*(?:Hz|초))/g).map((part,index)=>index%2?<strong key={index} className="fft-measurement-value">{part}</strong>:part)}</p>):<p role="status">{analysisFailed?"분석 결과 조회 불가":"분석 결과 조회 중…"}</p>}
+  <CementFftComparison isOwner={isOwner}/>
  </section>;
 }

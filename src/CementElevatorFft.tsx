@@ -178,7 +178,7 @@ export default function CementElevatorFft({records,onRecord,onStart,isOwner}:{is
     {photoMessage&&draft&&<button type="button" className="secondary" disabled={busy} onClick={()=>setAttempt(n=>n+1)}>최신 사진 조회</button>}
    </div>
   </DashboardDisclosure>}
-  <CementFftEvidence/>
+  <CementFftEvidence isOwner={isOwner}/>
   <h3>측정·판정 기준안</h3>
   <ol className="cm-metrics cbm-case-steps">
    <li><strong>측정점과 안전</strong><p>하부축에 가까운 고정 하우징의 단단하고 평평한 면을 사용합니다. 센서 설치·회수와 내부 확인은 정지·에너지 차단 및 잠금 후 실시하고, 측정 중 방호장치를 유지합니다.</p></li>

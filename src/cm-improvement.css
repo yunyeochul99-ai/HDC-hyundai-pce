@@ -41,3 +41,21 @@
 .cement-fft-unmarked-frame .cement-fft-overview-label::after{display:none}
 .cement-fft-sensor-box{position:absolute;left:43.5%;top:58%;width:15%;height:6.5%;border:2px solid #ffe064;border-radius:5px;background:#ffd12f2e;box-shadow:0 0 0 1px #2f230a}
 .cement-fft-sensor-label{position:absolute;left:61%;top:58%;padding:3px 6px;border-radius:4px;background:#3b2b09;color:#fff0a0;font-weight:800;font-size:.75rem;white-space:nowrap}
+.fft-measurement-value{color:#0a625b;font-size:1.12em;font-weight:750;white-space:nowrap}
+.fft-comparison-scroll{max-width:100%;overflow-x:auto}
+.fft-comparison-table{width:100%;min-width:640px;border-collapse:collapse;font-size:.88rem}
+.fft-comparison-table th,.fft-comparison-table td{padding:9px 10px;border-bottom:1px solid #d6e3e8;text-align:left;vertical-align:top}
+.fft-comparison-table thead th{background:#eff6f7}
+.fft-comparison-delta{display:block;margin-top:3px;color:#34536d}
+.fft-comparison-entry{margin-top:12px}
+.fft-comparison-entry summary{cursor:pointer;color:#173f6b;font-weight:700}
+.fft-comparison-entry fieldset{margin:8px 0 0;padding:10px;border:1px solid #d6e3e8;border-radius:8px}
+.fft-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),320px));gap:12px}
+.fft-video-card{min-width:0;padding:8px;border:2px solid #254867;border-radius:9px;background:#f4f8fb}
+.fft-video-preview{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:5px;margin-bottom:8px;background:#172d43}
+.fft-video-preview video,.fft-video-preview img,.fft-video-preview button{display:block;width:100%;height:100%;object-fit:contain}
+.fft-video-preview button{padding:0;border:0;cursor:pointer;background:transparent}
+.fft-video-preview button:focus-visible{outline:3px solid #ffd876;outline-offset:-4px}
+.fft-video-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:999px;padding:.45em .65em;background:#173f6be8;color:#fff}
+.fft-impact-summary{margin-top:12px;padding:10px 12px;border:2px solid #254867;border-radius:8px;background:#eff6f7}
+.fft-impact-summary h4,.fft-impact-summary p{margin:0 0 5px}
