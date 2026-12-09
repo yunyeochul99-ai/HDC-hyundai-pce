@@ -17,6 +17,17 @@ export function dateRange(today:string,range:Horizon){
  const start=d.valueOf()-((d.getUTCDay()+6)%7)*dayMs;
  return [fmt(new Date(start)),fmt(new Date(start+6*dayMs))] as const;
 }
+export function completedProductionResponses(records:OpsRecord[],start:string,end:string,today:string){
+ return records.flatMap(record=>{
+  if(record.type!=='workorder'||record.status!=='완료'||record.planning?.productionImpact!==true)return [];
+  const actualDay=record.planning.actualEndAt?.slice(0,10)||'';
+  const hasActualDate=validForecastDate(actualDay);
+  const date=hasActualDate?actualDay:record.date;
+  if(!validForecastDate(date)||date<start||date>end||date>today)return [];
+  return [{record,date,hasActualDate}];
+ }).sort((a,b)=>b.date.localeCompare(a.date)||a.record.id.localeCompare(b.record.id));
+}
+
 export function intervalLabel(n?:number|null,unit?:'days'|'months'){
  if(!n||!unit)return '주기 미등록';
  if(unit==='days')return n===1?'일간':n===7?'주간':`${n}일마다`;

@@ -137,7 +137,7 @@ export default function Workspace({userName,userId,onSignOut,onOpenAdmin,onOpenA
  const [workflow,setWorkflow]=useState<FlowEvent[]>([]);
  const [editorStage,setEditorStage]=useState<'planning'|'execution'|'all'>('planning');
  const exportLock=useRef(false);
- const [evidenceField,setEvidenceField]=useState<'actualCost'|'downtimeStartAt'|'downtimeEndAt'>();
+ const [evidenceField,setEvidenceField]=useState<'actualCost'|'downtimeStartAt'|'downtimeEndAt'|'approvalNote'>();
  const [inspectionEntry,setInspectionEntry]=useState<'오늘 예방점검'|'이상 접수'>('오늘 예방점검');
  const [interviewIssueId,setInterviewIssueId]=useState<string>();
  const [hub,setHub]=useState<InspectionHubState>(emptyInspectionHub);

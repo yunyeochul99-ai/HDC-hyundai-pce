@@ -1,17 +1,38 @@
 import {HistoricalLossCard} from './PreventiveData';
 import {CostEvidence} from './CostEvidence';
 import {useRef,useState,type ReactNode} from 'react';
-import {buildOperations,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
+import {buildOperations,completedProductionResponses,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
 import './operations-board.css';
 const num=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 const timeChange=(n:number)=>n>0?num(n)+'분 단축':n<0?num(-n)+'분 증가':'변화 없음';
 const ranges={week:'이번 주',month:'이번 달',year:'올해',nextYear:'내년'} as const;
 
+function ProductionDelayEstimate({titleOptions}:{titleOptions:{id:string;title:string}[]}){
+ const [draft,setDraft]=useState({record:'',hours:'',rate:''});
+ const hours=Number(draft.hours),rate=Number(draft.rate),total=hours*rate;
+ const ready=titleOptions.some(({id})=>id===draft.record)&&draft.hours!==''&&draft.rate!==''&&hours>=0&&rate>=0&&Number.isFinite(total);
+ return <details className="ob-disclosure ob-cost-tools">
+  <summary>품의 대기 시 손실 추정 · 대외비</summary>
+  <div className="ob-cost-form">
+   <label>완료 작업<select value={draft.record} onChange={e=>setDraft({record:e.target.value,hours:'',rate:''})}>
+    <option value="">작업 선택</option>{titleOptions.map(({id,title})=><option key={id} value={id}>{title}</option>)}
+   </select></label>
+   <div className="ob-cost-work">
+    <label>영향받을 생산시간 (시간)<input type="number" min={0} step="any" value={draft.hours} onChange={e=>setDraft({...draft,hours:e.target.value})}/></label>
+    <label>시간당 추정 손실 (원)<input type="number" min={0} step="any" value={draft.rate} onChange={e=>setDraft({...draft,rate:e.target.value})}/></label>
+   </div>
+   <p className="footnote">품의 대기 기간 중 실제 생산 예정시간만 넣습니다. 시간당 손실은 비교 가능한 대체생산 추가비 또는 생산 손실 근거로 산정하세요.</p>
+   <p aria-live="polite"><strong>{ready?'가정 손실 '+num(Math.round(total))+'원':'작업을 선택하고 가정값을 입력하세요.'}</strong></p>
+   <p className="footnote">보고용 임시 계산입니다. 입력값은 저장되지 않으며 검증 비용 개선 집계에 포함되지 않습니다.</p>
+  </div>
+ </details>;
+}
+
 export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterActions,onIntake,onEvidenceEdit}:{
  records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string)=>void;onPlan:(id:string)=>void;
  onGo:(tab:string)=>void;onIntake:(view:'오늘 예방점검'|'이상 접수')=>void;costCase:ReactNode;isOwner:boolean;afterActions?:ReactNode;
- onEvidenceEdit:(id:string,field:'actualCost'|'downtimeStartAt'|'downtimeEndAt')=>void;
+ onEvidenceEdit:(id:string,field:'actualCost'|'downtimeStartAt'|'downtimeEndAt'|'approvalNote')=>void;
 }){
  const [range,setRange]=useState<Horizon>('month');
  const [view,setView]=useState<'focus'|'periodic'|'statutory'|'recheck'|'emergency'>('focus');
@@ -28,6 +49,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const stoppedIds=new Set(stopped.map(record=>record.id));
  const impactReported=board.focus.map(({record})=>record)
   .filter(record=>record.planning?.productionImpact&&!stoppedIds.has(record.id));
+ const responses=completedProductionResponses(records,board.start,board.end,today);
  const recovery=board.recheck.filter(record=>{
   const day=record.planning?.actualEndAt?.slice(0,10)||'';
   return day>=board.start&&day<=board.end;
@@ -72,6 +94,19 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    {impactReported.length>0&&<details className="ob-disclosure"><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
     {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b><small>다음 확인 · {workStep(record)}</small></>))}
    </details>}
+   <details className="ob-disclosure ob-production-history">
+    <summary>완료된 생산 차질 대응 {responses.length}건</summary>
+    {!responses.length&&<p>선택 기간에 생산 영향이 표시된 완료 작업이 없습니다.</p>}
+    {responses.map(({record,date,hasActualDate})=>{
+     const plan=record.planning;
+     const downtime=workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
+     return <div key={record.id} className="ob-history-item">
+      {task(record,<><b>{hasActualDate?'완료':'등록일 기준'} · {date}</b><small>{downtime!==null&&downtime>0?`기록된 설비 정지 ${num(downtime)}분`:'실제 설비 정지시간 미확인'}</small><small>{plan?.approvalNote?.trim()?'검토·승인 근거 있음':'검토·승인 근거 미기입'}</small></>)}
+      {isOwner&&<button type="button" className="text-btn" onClick={()=>onEvidenceEdit(record.id,'approvalNote')}>구두 보고·조치 근거 기록 ↗</button>}
+     </div>;
+    })}
+    {isOwner&&responses.length>0&&<ProductionDelayEstimate titleOptions={responses.map(({record})=>({id:record.id,title:record.title}))}/>}
+   </details>
    <div className="ob-cards">
     <article className="ob-metric risk"><small>미완료 긴급 수리 · 선택 기간</small><strong>{emergency.length}건</strong>
      {emergency.slice(0,2).map(record=><button key={record.id} type="button" className="ob-urgent-record" onClick={()=>onRecord(record.id)}>

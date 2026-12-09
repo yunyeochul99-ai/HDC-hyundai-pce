@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildOperations, dateRange, intervalLabel, workStep, matchesStatutoryPlan, upcomingStatutoryPlans, maintenanceMethodLabel } from '../src/operations-board.ts';
+import { buildOperations, completedProductionResponses, dateRange, intervalLabel, workStep, matchesStatutoryPlan, upcomingStatutoryPlans, maintenanceMethodLabel } from '../src/operations-board.ts';
 const now='2026-12-03';
 const row=(id,fields={})=>({id,type:'workorder',equipmentId:'E-1',equipmentName:'설비 A',title:id,
  status:'접수',priority:'보통',assignee:'담당',date:now,dueDate:'',note:'',items:[],...fields});
@@ -85,4 +85,21 @@ test('method labels preserve source codes without assuming a generic preventive 
  assert.equal(maintenanceMethodLabel('법정검사','예방보전',true),'법정검사');
  assert.equal(maintenanceMethodLabel('','예방보전',false),'방식 확인 필요');
  assert.equal(maintenanceMethodLabel('','상태기반',false),'CBM');
+});
+
+test('completed production impact remains visible by verified completion date',()=>{
+ const planning={productionImpact:true,actualEndAt:'2026-12-02T16:50'};
+ const records=[
+  row('completed',{status:'완료',date:'2026-11-30',planning}),
+  row('active',{planning}),
+  row('legacy',{status:'완료',date:'2026-12-01',planning:{productionImpact:true}}),
+  row('no-impact',{status:'완료',planning:{...planning,productionImpact:false}}),
+  row('future',{status:'완료',planning:{...planning,actualEndAt:'2026-12-04T16:50'}}),
+  row('inspection',{type:'inspection',status:'완료',planning}),
+ ];
+ const selected=completedProductionResponses(records,'2026-12-01','2026-12-31',now);
+ assert.deepEqual(selected.map(x=>[x.record.id,x.date,x.hasActualDate]),[
+  ['completed','2026-12-02',true],['legacy','2026-12-01',false],
+ ]);
+ assert.equal(buildOperations(records,[],now,'month').focus.some(x=>x.record.id==='completed'),false);
 });
