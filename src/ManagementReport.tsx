@@ -1,9 +1,51 @@
 import DashboardDisclosure from './DashboardDisclosure';
 import {WorkflowKpi} from './WorkflowTrail';
 import type {FlowEvent} from './workflow';
-import {Fragment,useState} from 'react';
+import {Fragment,useEffect,useState} from 'react';
 import {normalizePlan,workIntervalMinutes,type WorkPlan} from './maintenance';
 import './management-report.css';
+import {supabase} from './backend';
+
+type CompletionEvidence={
+ source_file:string;equipment_code:string|null;equipment_name:string;completed_on:string;
+ actual_start:string|null;actual_end:string|null;reported_minutes:number|null;actual_cost:number|null;
+ title:string;result:string;
+};
+function CompletionReportEvidence(){
+ const [rows,setRows]=useState<CompletionEvidence[]|null>(null);
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   const {data,error}=await supabase.from('hdc_v2_completion_report_evidence')
+    .select('source_file,equipment_code,equipment_name,completed_on,actual_start,actual_end,reported_minutes,actual_cost,title,result')
+    .order('completed_on',{ascending:false}).order('source_file');
+   if(!active)return;
+   if(error){setFailed(true);return;}
+   setRows(data??[]);
+  }
+  void load();
+  return ()=>{active=false;};
+ },[]);
+ const dateTime=(value:string)=>value.slice(0,16).replace('T',' ');
+ return <section className="card" aria-label="완료보고서 보완 기록">
+  <h2>완료보고서 보완 기록 {rows&&<span className="number-pill">{rows.length}건</span>}</h2>
+  <p className="footnote">원본 보고서에서 확인한 작업입니다. 접수·승인 이력과 운영 실적 집계는 기존 작업 기록 기준입니다.</p>
+  {failed?<p role="alert">완료보고서 기록을 조회하지 못했습니다.</p>:rows===null?<p role="status">완료보고서 조회 중…</p>:rows.length?<>
+   {rows.map(row=><details key={row.source_file} className="dashboard-disclosure">
+    <summary>{row.completed_on} · {row.equipment_name} · {row.title}</summary>
+    <p>{row.result}</p>
+    <dl>
+     <dt>관리번호</dt><dd>{row.equipment_code??'확인 필요'}</dd>
+     <dt>작업 시각(한국시간)</dt><dd>{row.actual_start&&row.actual_end?dateTime(row.actual_start)+' ~ '+dateTime(row.actual_end):'원본 미기재'}</dd>
+     <dt>보고서 기재 작업시간</dt><dd>{row.reported_minutes===null?'미확인':row.reported_minutes+'분'}</dd>
+     <dt>보고서 정비비</dt><dd>{row.actual_cost===null?'미기재':new Intl.NumberFormat('ko-KR').format(row.actual_cost)+'원'}</dd>
+     <dt>원본 파일</dt><dd>{row.source_file}</dd>
+    </dl>
+   </details>)}
+  </>:<p>등록된 보완 기록이 없습니다.</p>}
+ </section>;
+}
 
 type ReportRecord={id:string;type:string;date:string;title:string;equipmentId:string;equipmentName:string;assignee:string;status:string;dueDate:string;items:{result:string}[];planning?:WorkPlan};
 type Period='주별'|'월별'|'연도별';
@@ -73,7 +115,7 @@ export default function ManagementReport({workflow,activeIds,records,onRefresh,o
     </button>)}
   </td></tr>}
  </Fragment>;
-})}</tbody></table></div>:<p>이 기간에 저장된 실적이 없습니다.</p>}<div className="report-source">점검·접수는 기록일, 계획은 계획일, 완료는 실제 종료일 기준입니다. 실제 종료일이 없는 기존 완료 기록은 완료 실적에서 제외합니다. 현재 저장된 상태를 집계하며 과거 시점의 승인·진행 상태를 복원하지 않습니다. 보관 삭제·기기 임시 저장·과거 원장 자료는 제외합니다. 작업시간은 생산 손실시간과 다르며 실제 생산량 손실을 추정하지 않습니다. 기록 수정 시 재조회하면 보고서에 반영됩니다.</div></section><WorkflowKpi events={workflow} start={start} end={end} activeIds={activeIds}/><section className="card"><DashboardDisclosure label={(period==='연도별'?'월별':'일자별')+' 실적'}><div className="table-wrap"><table><thead><tr><th>기간</th><th>점검</th><th>완료</th><th>등록 실제 비용(원)</th></tr></thead>{[...rowsByMonth].map(([month,rows])=>{
+})}</tbody></table></div>:<p>이 기간에 저장된 실적이 없습니다.</p>}<div className="report-source">점검·접수는 기록일, 계획은 계획일, 완료는 실제 종료일 기준입니다. 실제 종료일이 없는 기존 완료 기록은 완료 실적에서 제외합니다. 현재 저장된 상태를 집계하며 과거 시점의 승인·진행 상태를 복원하지 않습니다. 보관 삭제·기기 임시 저장·과거 원장 자료는 제외합니다. 작업시간은 생산 손실시간과 다르며 실제 생산량 손실을 추정하지 않습니다. 기록 수정 시 재조회하면 보고서에 반영됩니다.</div></section><CompletionReportEvidence/><WorkflowKpi events={workflow} start={start} end={end} activeIds={activeIds}/><section className="card"><DashboardDisclosure label={(period==='연도별'?'월별':'일자별')+' 실적'}><div className="table-wrap"><table><thead><tr><th>기간</th><th>점검</th><th>완료</th><th>등록 실제 비용(원)</th></tr></thead>{[...rowsByMonth].map(([month,rows])=>{
  const subtotal=rows.reduce((sum,[,row])=>({
   checks:sum.checks+row.checks,done:sum.done+row.done,cost:sum.cost+row.cost,
  }),{checks:0,done:0,cost:0});
