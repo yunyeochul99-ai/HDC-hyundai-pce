@@ -11,3 +11,18 @@
 .statutory-next-item:hover{background:#e4f1fc}
 .statutory-next-item time,.statutory-next-item span{font-size:.8125rem}
 .statutory-period-filters{margin:12px 0}
+
+.statutory-next-item {
+  background: #fff6e4;
+  border-color: #a96013;
+}
+
+@keyframes statutory-next-pulse {
+  0%, 100% { background-color: #fff6e4; border-color: #a96013; }
+  50% { background-color: #ffe2a7; border-color: #823c05; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .statutory-next-item { animation: statutory-next-pulse 2.4s ease-in-out infinite; }
+  .statutory-next-item:hover, .statutory-next-item:focus-visible { animation-play-state: paused; }
+}
