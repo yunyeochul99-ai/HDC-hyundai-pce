@@ -220,8 +220,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <button className="text-btn" type="button" onClick={()=>onGo('cm')}>개량보전 전후 비교 ↗</button>
    </details>
    </section>
-   </div>
-   <section className="ob-evidence" aria-label="안전점검 후속 조치">
+   <section className="ob-priority-section ob-priority-safety" aria-label="안전점검 후속 조치">
     <h3>안전점검 · 후속 조치</h3>
     {safetyError?<p role="status">안전점검 기록을 불러오지 못했습니다.</p>:safetyRows===null?<p role="status">안전점검 기록 확인 중…</p>:<>
      <details className="ob-disclosure" open>
@@ -238,6 +237,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      </details>
     </>}
    </section>
+   </div>
    <details className="ob-disclosure ob-production-history" ref={historyPanel}>
     <summary>생산 차질 대응 이력</summary>
     <div className="pm-controls ob-history-filters">
