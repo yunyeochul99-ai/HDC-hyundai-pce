@@ -59,3 +59,6 @@
 .fft-impact-summary h4,.fft-impact-summary p{margin:0 0 5px}
 .fft-full-audio{margin-top:8px;padding-top:8px;border-top:1px solid #8298ad}
 .fft-full-audio audio{display:block;width:100%;margin-bottom:5px}
+.pbm-counts>button{display:block;text-align:left;height:auto;min-height:76px;padding:12px}
+.pbm-counts>button[aria-expanded=true]{background:#e8f3f5;border-color:#49768a;color:#173f59}
+.pbm-count-records:not([hidden]){margin:12px 0;padding:10px 12px;border:1px solid #dce7e8;border-radius:8px}
