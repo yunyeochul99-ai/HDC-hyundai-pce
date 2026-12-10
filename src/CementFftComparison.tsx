@@ -135,7 +135,7 @@ export function CementFftEarlyWarning({isOwner,onMeasurements,onDraft}:TrendProp
     </form>}
     {criterionNotice?.key===criterionKey&&<p role="status">{criterionNotice.text}</p>}
    </>}
-   <p role="status" className={needsReview?'error-msg':undefined}>
+   <p role="status" className={needsReview?'error-msg priority-pulse':undefined}>
     {delta===null?'같은 조건에서 서로 다른 날짜의 측정값 2개와 0보다 큰 이전 값이 필요합니다.':
      '직전 측정 대비 '+displayDelta+(needsReview?' · 기준 도달, 긴급보수 검토 필요':thresholdNumber!==null?' · 공유 기준 미도달':criteriaState==='ready'?' · 공유 기준 미설정':' · 경보 판정 대기')}
    </p>
