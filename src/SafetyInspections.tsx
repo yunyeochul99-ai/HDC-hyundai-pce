@@ -2,7 +2,7 @@ import {Photo} from './AuthGate';
 import {appFetch} from './backend';
 import {preparePhoto} from './photo-compression';
 import DashboardDisclosure from './DashboardDisclosure';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadSafetyInspections,newSafetyInspection,saveSafetyInspection,hasRecordedSafetyAction,type SafetyAction,type SafetyCadence,type SafetyInspection,type SafetyItem,type SafetyResult} from './safety-inspections';
 import './safety-inspection.css';
 
@@ -94,7 +94,20 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
  useEffect(()=>{void refresh(true);},[]);
  const visible=rows.filter(r=>r.cadence===period);
  function startNew(){if(saving)return;if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 새 점검표를 작성할까요?'))return;setPendingPhotos({});const next=newSafetyInspection(period,userName);setRecord(next);setSaved(null);setMode('edit');setError('');setNotice('');}
- function openSaved(row:SafetyInspection){if(saving)return;if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 다른 기록을 열까요?'))return;setPendingPhotos({});setRecord(row);setSaved(row);setPeriod(row.cadence);setMode(row.status==='작성중'&&(isOwner||row.created_by===userId)?'edit':'view');setError('');setNotice('');}
+ const detailRef=useRef<HTMLDivElement>(null);
+ function revealMobileDetail(){
+  if(!window.matchMedia('(max-width: 900px)').matches)return;
+  requestAnimationFrame(()=>{
+   const detail=detailRef.current;
+   detail?.focus({preventScroll:true});
+   detail?.scrollIntoView({block:'start'});
+  });
+ }
+ function openFromList(row:SafetyInspection){
+  if(record?.id===row.id){revealMobileDetail();return;}
+  if(openSaved(row))revealMobileDetail();
+ }
+ function openSaved(row:SafetyInspection){if(saving)return;if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 다른 기록을 열까요?'))return;setPendingPhotos({});setRecord(row);setSaved(row);setPeriod(row.cadence);setMode(row.status==='작성중'&&(isOwner||row.created_by===userId)?'edit':'view');setError('');setNotice('');return true;}
  function patch(p:Partial<SafetyInspection>){setRecord(current=>current?{...current,...p}:current);}
  function patchItem(itemId:string,p:Partial<SafetyItem>){setRecord(current=>current?{...current,items:current.items.map(item=>item.id===itemId?{...item,...p}:item)}:current);}
  function setActionPhoto(itemId:string,stage:ActionPhotoStage,file?:File){
@@ -214,9 +227,9 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
    <div className="safety-cadence-tabs" role="tablist" aria-label="점검 주기">{periods.map(p=><button type="button" role="tab" aria-selected={period===p} className={period===p?'active':''} key={p} onClick={()=>setPeriod(p)}>{p} 점검 <span>{rows.filter(r=>r.cadence===p).length}</span></button>)}</div>
    <div className="safety-workspace">
     <aside className="safety-record-list card"><div className="card-heading"><div><h3>{period} 점검기록</h3><p>최근 기록부터 표시</p></div><button type="button" className="primary" onClick={startNew}>새 점검표 +</button></div>
-     {loading?<p className="safety-empty">서버 기록을 확인하고 있습니다…</p>:listError?<p role="alert" className="error-msg">기록 조회 실패. {listError}</p>:visible.length?visible.map(row=><button type="button" className={'safety-record-row '+(record?.id===row.id?'selected':'')} key={row.id} onClick={()=>openSaved(row)}><span className="safety-record-top"><b>{dateText(row.inspection_date)} · {row.area||'구역 미기재'}</b><em className={row.items.some(i=>i.result==='불량')?'issue':''}>{row.status==='작성중'?'작성 중':'완료'}{row.items.some(i=>i.result==='불량')?' · 불량 항목 있음':''}</em></span><span>{row.inspector||'점검자 미기재'}{row.shift?' · '+row.shift:''} · {row.items.filter(i=>i.excludedResult===undefined&&i.result!=='미점검').length}/{row.items.filter(i=>i.excludedResult===undefined).length}항목</span><small>{row.items.filter(i=>i.result==='불량').length?'불량 '+row.items.filter(i=>i.result==='불량').length+'건 · ':''}수정 {timeText(row.updated_at)}</small></button>):<p className="safety-empty">이 주기의 기록이 없습니다. 새 점검표를 작성하세요.</p>}
+     {loading?<p className="safety-empty">서버 기록을 확인하고 있습니다…</p>:listError?<p role="alert" className="error-msg">기록 조회 실패. {listError}</p>:visible.length?visible.map(row=><button type="button" className={'safety-record-row '+(record?.id===row.id?'selected':'')} key={row.id} onClick={()=>openFromList(row)}><span className="safety-record-top"><b>{dateText(row.inspection_date)} · {row.area||'구역 미기재'}</b><em className={row.items.some(i=>i.result==='불량')?'issue':''}>{row.status==='작성중'?'작성 중':'완료'}{row.items.some(i=>i.result==='불량')?' · 불량 항목 있음':''}</em></span><span>{row.inspector||'점검자 미기재'}{row.shift?' · '+row.shift:''} · {row.items.filter(i=>i.excludedResult===undefined&&i.result!=='미점검').length}/{row.items.filter(i=>i.excludedResult===undefined).length}항목</span><small>{row.items.filter(i=>i.result==='불량').length?'불량 '+row.items.filter(i=>i.result==='불량').length+'건 · ':''}수정 {timeText(row.updated_at)}</small></button>):<p className="safety-empty">이 주기의 기록이 없습니다. 새 점검표를 작성하세요.</p>}
     </aside>
-    <div className="safety-form card">
+    <div className="safety-form card" ref={detailRef} tabIndex={-1}>
      {!record?<div className="safety-empty large"><span>✓</span><h3>점검기록을 선택하거나 새로 작성하세요</h3><p>일별·주별·월별 점검표와 저장된 기록을 이곳에서 관리할 수 있습니다.</p><button type="button" className="primary" onClick={startNew}>새 {period} 점검표 작성</button></div>:<>
       <div className="card-heading safety-form-heading"><div><span className="safety-eyebrow">{record.cadence.toUpperCase()} SAFETY CHECK</span><h2>{record.cadence} 안전점검표</h2><p>{record.status==='완료'?'점검 완료 기록':'작성 중 · 저장 후 다른 기기에서도 조회'}{record.version?' · 버전 '+record.version:''}</p></div><span className={'safety-status '+(defects.length?'issue':'')}>{defects.length?'불량 '+defects.length+'건':record.status}</span></div>
       <div className="safety-fields"><label>점검일<input type="date" value={record.inspection_date} disabled={mode==='view'} onChange={e=>patch({inspection_date:e.target.value})}/></label><label>점검 구역·공정<input maxLength={120} placeholder="예: 홀1 · 절단 작업구역" value={record.area} disabled={mode==='view'} onChange={e=>patch({area:e.target.value})}/></label><label>점검자<input maxLength={100} placeholder="점검자 이름" value={record.inspector} disabled={mode==='view'} onChange={e=>patch({inspector:e.target.value})}/></label><label>근무조·시간대<input maxLength={80} placeholder="선택 입력" value={record.shift} disabled={mode==='view'} onChange={e=>patch({shift:e.target.value})}/></label></div>
