@@ -68,7 +68,7 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
  useEffect(()=>{void refresh();},[]);
  const visible=rows.filter(r=>r.cadence===period);
  function startNew(){if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 새 점검표를 작성할까요?'))return;const next=newSafetyInspection(period,userName);setRecord(next);setSaved(null);setMode('edit');setError('');setNotice('');}
- function openSaved(row:SafetyInspection){if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 다른 기록을 열까요?'))return;setRecord(row);setSaved(row);setPeriod(row.cadence);setMode('view');setError('');setNotice('');}
+ function openSaved(row:SafetyInspection){if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 다른 기록을 열까요?'))return;setRecord(row);setSaved(row);setPeriod(row.cadence);setMode(row.status==='작성중'&&(isOwner||row.created_by===userId)?'edit':'view');setError('');setNotice('');}
  function patch(p:Partial<SafetyInspection>){setRecord(current=>current?{...current,...p}:current);}
  function patchItem(itemId:string,p:Partial<SafetyItem>){setRecord(current=>current?{...current,items:current.items.map(item=>item.id===itemId?{...item,...p}:item)}:current);}
  async function save(status:'작성중'|'완료'){
@@ -88,7 +88,7 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
    setSaved(result);
    setPeriod(result.cadence);
    setMode(status === '완료' ? 'view' : 'edit');
-   setNotice(status === '완료' ? '점검 완료 기록을 저장했습니다.' : '작성 중인 점검 기록을 저장했습니다.');
+   setNotice(status === '완료' ? '점검 완료 기록을 저장했습니다.' : '작성 중으로 저장했습니다. '+result.cadence+' 점검기록에서 이어서 작성할 수 있습니다.');
   }
   catch(e){setError(e instanceof Error?e.message:'저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.');}
   finally{setSaving(false);}
@@ -105,10 +105,9 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
   <div className="safety-screen">
    <div className="safety-intro card"><div><span className="safety-eyebrow">FIELD SAFETY CHECK</span><h2>일·주·월 안전점검 기록</h2><p>점검 결과와 부적합 조치 필요사항을 남기고 저장된 기록을 출력합니다.</p></div><button className="secondary" onClick={()=>void refresh()} disabled={loading||saving}>기록 새로고침</button></div>
    <div className="safety-cadence-tabs" role="tablist" aria-label="점검 주기">{periods.map(p=><button type="button" role="tab" aria-selected={period===p} className={period===p?'active':''} key={p} onClick={()=>setPeriod(p)}>{p} 점검 <span>{rows.filter(r=>r.cadence===p).length}</span></button>)}</div>
-   {notice&&<p role="status">{notice}</p>}
    <div className="safety-workspace">
     <aside className="safety-record-list card"><div className="card-heading"><div><h3>{period} 점검기록</h3><p>최근 기록부터 표시</p></div><button type="button" className="primary" onClick={startNew}>새 점검표 +</button></div>
-     {loading?<p className="safety-empty">서버 기록을 확인하고 있습니다…</p>:listError?<p role="alert" className="error-msg">기록 조회 실패. {listError}</p>:visible.length?visible.map(row=><button type="button" className={'safety-record-row '+(record?.id===row.id?'selected':'')} key={row.id} onClick={()=>openSaved(row)}><span className="safety-record-top"><b>{dateText(row.inspection_date)} · {row.area||'구역 미기재'}</b><em className={row.items.some(i=>i.result==='불량')?'issue':''}>{row.items.some(i=>i.result==='불량')?'불량 항목 있음':row.status}</em></span><span>{row.inspector||'점검자 미기재'}{row.shift?' · '+row.shift:''} · {row.items.filter(i=>i.result!=='미점검').length}/{row.items.length}항목</span><small>{row.items.filter(i=>i.result==='불량').length?'불량 '+row.items.filter(i=>i.result==='불량').length+'건 · ':''}수정 {timeText(row.updated_at)}</small></button>):<p className="safety-empty">이 주기의 기록이 없습니다. 새 점검표를 작성하세요.</p>}
+     {loading?<p className="safety-empty">서버 기록을 확인하고 있습니다…</p>:listError?<p role="alert" className="error-msg">기록 조회 실패. {listError}</p>:visible.length?visible.map(row=><button type="button" className={'safety-record-row '+(record?.id===row.id?'selected':'')} key={row.id} onClick={()=>openSaved(row)}><span className="safety-record-top"><b>{dateText(row.inspection_date)} · {row.area||'구역 미기재'}</b><em className={row.items.some(i=>i.result==='불량')?'issue':''}>{row.status==='작성중'?'작성 중':'완료'}{row.items.some(i=>i.result==='불량')?' · 불량 항목 있음':''}</em></span><span>{row.inspector||'점검자 미기재'}{row.shift?' · '+row.shift:''} · {row.items.filter(i=>i.result!=='미점검').length}/{row.items.length}항목</span><small>{row.items.filter(i=>i.result==='불량').length?'불량 '+row.items.filter(i=>i.result==='불량').length+'건 · ':''}수정 {timeText(row.updated_at)}</small></button>):<p className="safety-empty">이 주기의 기록이 없습니다. 새 점검표를 작성하세요.</p>}
     </aside>
     <div className="safety-form card">
      {!record?<div className="safety-empty large"><span>✓</span><h3>점검기록을 선택하거나 새로 작성하세요</h3><p>일별·주별·월별 점검표와 저장된 기록을 이곳에서 관리할 수 있습니다.</p><button type="button" className="primary" onClick={startNew}>새 {period} 점검표 작성</button></div>:<>
@@ -123,7 +122,8 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
       <label className="safety-follow-up">후속 조치·담당·기한{defects.length>0&&<b> 불량 발견 시 필수</b>}<textarea maxLength={2000} disabled={mode==='view'} placeholder="예: 작업구역 임시 통제, 담당자·후속 요청·목표일을 기록하세요. 정비 요청은 별도 접수 절차를 사용합니다." value={record.follow_up} onChange={e=>patch({follow_up:e.target.value})}/></label>
       <div className="safety-form-note"><b>사용 범위</b><span>현장 안전 확인용 기록표입니다. 법정 검사, 위험성평가, 자격자 점검 및 회사 승인 절차를 대체하지 않습니다. 각 항목은 현장 기준에 맞게 추가·수정해 사용하세요.</span></div>
       {error&&<div role="alert" className="error-msg safety-error">{error}</div>}
-      <div className="safety-actions">{mode==='view'?<>{canEdit&&<button type="button" className="secondary" onClick={()=>setMode('edit')}>기록 수정</button>}<button type="button" className="secondary" disabled={!canPrint} title={dirty?'저장하지 않은 변경사항이 있습니다. 먼저 저장하세요.':''} onClick={()=>window.print()}>저장 기록 인쇄</button></>:<><button type="button" className="secondary" disabled={saving||loading} onClick={()=>void save('작성중')}>{saving?'저장 중…':'작성 중 저장'}</button><button type="button" className="secondary" disabled={saving||!canPrint} onClick={()=>window.print()}>저장 기록 인쇄</button><button type="button" className="primary" disabled={saving||loading} onClick={()=>void save('완료')}>{saving?'저장 중…':'점검 완료 저장'}</button>{saved&&<button type="button" className="text-btn" disabled={saving} onClick={()=>{setRecord(saved);setMode('view');setError('');setNotice('');}}>변경 취소</button>}</>}</div>
+      {notice&&<p role="status">{notice}</p>}
+      <div className="safety-actions">{mode==='view'?<>{canEdit&&<button type="button" className="secondary" onClick={()=>setMode('edit')}>기록 수정</button>}<button type="button" className="secondary" disabled={!canPrint} title={dirty?'저장하지 않은 변경사항이 있습니다. 먼저 저장하세요.':''} onClick={()=>window.print()}>저장 기록 인쇄</button></>:<><button type="button" className="secondary" disabled={saving||loading} onClick={()=>void save('작성중')}>{saving?'저장 중…':'일부 작성 저장'}</button><button type="button" className="secondary" disabled={saving||!canPrint} onClick={()=>window.print()}>저장 기록 인쇄</button><button type="button" className="primary" disabled={saving||loading} onClick={()=>void save('완료')}>{saving?'저장 중…':'점검 완료 저장'}</button>{saved&&<button type="button" className="text-btn" disabled={saving} onClick={()=>{setRecord(saved);setMode('view');setError('');setNotice('');}}>변경 취소</button>}</>}</div>
       {dirty&&<p className="safety-unsaved">변경사항이 저장되지 않았습니다. 다른 화면으로 이동하기 전에 서버에 저장하세요.</p>}
      </>}
     </div>
