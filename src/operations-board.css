@@ -101,3 +101,8 @@
 .ob-history-filters label{display:grid;gap:4px;min-width:0}
 .ob-history-filters :is(input,select){min-width:0;width:100%;padding:7px}
 .ob-history-pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0}
+.ob-history-shortcuts .ob-completed-responses{display:inline-flex;align-items:center;gap:8px;min-height:42px;text-align:left}
+.ob-history-shortcuts .ob-completed-responses strong{font-size:1.2rem;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ob-history-shortcuts .ob-completed-responses.has-responses{background:#e7f5ee;border:2px solid #217455;color:#104633;font-weight:700}
+.ob-history-shortcuts .ob-completed-responses.has-responses:hover{background:#d1ebdd}
+.ob-history-shortcuts .ob-completed-responses:focus-visible{outline:2px solid #104633;outline-offset:2px}
