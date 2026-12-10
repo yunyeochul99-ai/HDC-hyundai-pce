@@ -254,6 +254,10 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
    planning:{...normalizePlan(current.planning),category:'고장수리',productionImpact:true}}:current);
 
  }
+ const cementIntake=tab==='cbm'?ops.filter(r=>r.equipmentId==='USR-CEMENT-ELEVATOR'):[];
+ const fftIntake=cementIntake.find(r=>r.note.split(/\r?\n/).includes('[PDM:cement-elevator-fft]'));
+ const transferIntake=fftIntake?.dueDate?cementIntake.find(r=>r.dueDate===fftIntake.dueDate&&r.planning?.productionImpact&&
+  r.note.split(/\r?\n/).includes('[PDM:cement-transfer-priority]')):undefined;
  const match=(x:unknown)=>matchesEquipmentSearch(JSON.stringify(x)??'',search);
  const costYears=d.costSummary.series.filter((x:D)=>year==='all'||String(x.year)===year),costTotal=costYears.reduce((a:number,b:D)=>a+b.amount,0),costCount=costYears.reduce((a:number,b:D)=>a+b.count,0);
  const ledger=d.ledger.filter((r:D)=>(year==='all'||String(r.year)===year)&&match(r));
@@ -332,7 +336,12 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
   {hub.requests.filter(r=>!r.archived&&!r.inspection_id&&intakeMethod(r.symptom)===method).map(r=><p key={r.id}><button type="button" className="text-btn" onClick={()=>{setSearch(intakeMemo(r.symptom));setInspectionEntry('이상 접수');setTab('inspection');}}>
    {d.equipment.find(eq=>eq.id===r.equipment_id)?.name||r.equipment_id} · {intakeMemo(r.symptom)} ↗
   </button></p>)}
-  {table([...checks,...ops].filter(r=>intakeMethod(r.note)===method&&match(r)))}
+  {method==='cbm'&&fftIntake&&(match(fftIntake)||(transferIntake&&match(transferIntake)))&&<article className="ob-evidence">
+   <h3>{transferIntake?'시멘트 엘리베이터 · 이상음·반복 충격음 통합 점검':fftIntake.title}</h3>
+   <button type="button" className="text-btn" onClick={()=>setDetail({kind:'record',record:fftIntake})}>반복 충격음 FFT 점검 기록 열기 ↗</button>
+   {transferIntake&&<button type="button" className="text-btn" onClick={()=>setDetail({kind:'record',record:transferIntake})}>이상음 위치 확인 기록 열기 ↗</button>}
+  </article>}
+  {table([...checks,...ops].filter(r=>intakeMethod(r.note)===method&&match(r)&&r.id!==fftIntake?.id&&r.id!==transferIntake?.id))}
  </section>)}
  {tab==='tbm'&&<ExternalServiceSchedules isOwner={formApproval.isOwner}/>}
  {(['dm','ebm','cbm','tbm','ir','pbm','cm','mp'] as const).map(page=>tab===page&&<MaintenanceMethodCases key={page} method={page} onInterviews={page==='dm'?()=>{setInspectionEntry('오늘 예방점검');setSearch('');setTab('inspection');}:undefined} initial={data.preventiveDiagnosis} records={ops} onRecord={id=>{const record=ops.find(r=>r.id===id);if(record)setDetail({kind:'record',record});}}/>)}
