@@ -19,6 +19,96 @@ const numberFormat=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:3});
 const normalize=(value:string)=>value.trim().replace(/\s+/g,' ').toLowerCase();
 const applicable=(source:Source)=>metrics.filter(metric=>metric.source==='both'||metric.source===source);
 
+async function loadComparisonRows():Promise<Reading[]>{
+ const {data,error}=await supabase.from('hdc_v2_fft_comparisons')
+  .select('id,measured_at,source,reference,conditions,interval_sec,frequency_hz,impacts_per_min,velocity_rms,impact_count,observed_seconds')
+  .order('measured_at',{ascending:false}).order('created_at',{ascending:false}).order('id').limit(100);
+ if(error)throw error;
+ return data??[];
+}
+
+type TrendProps={isOwner:boolean;onMeasurements:()=>void;onDraft?:(evidence:string)=>void};
+const trendMetrics=[metrics[1],metrics[0],metrics[3],metrics[2]];
+const conditionKey=(row:Reading)=>row.source+':'+normalize(row.conditions);
+
+export function CementFftEarlyWarning({isOwner,onMeasurements,onDraft}:TrendProps){
+ const [rows,setRows]=useState<Reading[]|null>(null);
+ const [loadError,setLoadError]=useState(false);
+ const [metricKey,setMetricKey]=useState<Metric>('interval_sec');
+ const [condition,setCondition]=useState('');
+ const [threshold,setThreshold]=useState('');
+ const metric=trendMetrics.find(value=>value.key===metricKey)??trendMetrics[0];
+
+ useEffect(()=>{
+  let active=true;
+  loadComparisonRows().then(data=>{if(active)setRows(data);},()=>{if(active)setLoadError(true);});
+  return ()=>{active=false;};
+ },[]);
+
+ const matches=(rows??[]).filter(row=>applicable(row.source).includes(metric)&&
+  row[metric.key]!==null&&normalize(row.conditions)&&normalize(row.conditions)!=='조건 확인 대기');
+ const conditions=new Map<string,Reading>();
+ for(const row of matches)if(!conditions.has(conditionKey(row)))conditions.set(conditionKey(row),row);
+ const selectedCondition=conditions.has(condition)?condition:conditions.keys().next().value??'';
+ const trendRows:Reading[]=[];
+ const seenDates=new Set<string>();
+ for(const row of matches){
+  if(conditionKey(row)!==selectedCondition||seenDates.has(row.measured_at))continue;
+  seenDates.add(row.measured_at);
+  trendRows.push(row);
+ }
+ const storageKey=selectedCondition?'hdc:cement-fft-review:'+metric.key+':'+selectedCondition:'';
+ useEffect(()=>{
+  try{setThreshold(storageKey?localStorage.getItem(storageKey)??'':'');}
+  catch{setThreshold('');}
+ },[storageKey]);
+
+ const latest=trendRows[0],previous=trendRows[1];
+ const currentValue=latest?.[metric.key],previousValue=previous?.[metric.key];
+ const delta=currentValue!=null&&previousValue!=null&&previousValue>0?(currentValue-previousValue)/previousValue*100:null;
+ const thresholdNumber=Number(threshold);
+ const hasThreshold=threshold.trim()!==''&&Number.isFinite(thresholdNumber)&&thresholdNumber>0;
+ const needsReview=delta!==null&&hasThreshold&&Math.abs(delta)>=thresholdNumber;
+ const max=Math.max(1,...trendRows.slice(0,6).map(row=>row[metric.key]??0));
+ const displayDelta=delta===null?'':(delta>=0?'+':'')+numberFormat.format(delta)+'%';
+ const readLine=(row:Reading)=>row.measured_at+' · '+row.reference+' · '+numberFormat.format(row[metric.key]??0)+' '+metric.unit;
+
+ return <section className="ob-evidence" aria-label="시멘트 엘리베이터 상태보전 추이">
+  <h4>시멘트 엘리베이터 · 상태보전 추이</h4>
+  <button type="button" className="text-btn" onClick={onMeasurements}>FFT 측정 기록·비교값 열기 ↗</button>
+  {loadError?<p role="alert">측정 기록을 불러오지 못했습니다.</p>:rows===null?<p role="status">측정 기록 조회 중…</p>:<>
+   <label>추이 지표 <select value={metric.key} onChange={e=>{setMetricKey(e.target.value as Metric);setCondition('');}}>
+    {trendMetrics.map(value=><option key={value.key} value={value.key}>{value.key==='interval_sec'?'소음 반복 간격':value.label} ({value.unit})</option>)}
+   </select></label>
+   {conditions.size>0&&<label> 비교 조건 <select value={selectedCondition} onChange={e=>setCondition(e.target.value)}>
+    {[...conditions].map(([key,row])=><option key={key} value={key}>{label[row.source]} · {row.conditions}</option>)}
+   </select></label>}
+   {trendRows.length?<ol aria-label="같은 조건의 최근 측정 추이" style={{listStyle:'none',padding:0}}>
+    {trendRows.slice(0,6).reverse().map(row=><li key={row.id}>
+     <div>{readLine(row)}</div>
+     <meter min={0} max={max} value={row[metric.key]??0} aria-label={readLine(row)} style={{width:'100%',maxWidth:360}}/>
+    </li>)}
+   </ol>:<p>측정 조건이 확인된 비교값을 추가해 주세요.</p>}
+   {conditions.size>0&&<label>변화율 검토 기준 (%) · 이 브라우저
+    <input type="number" min="0.1" step="any" value={threshold} placeholder="현장 검토 기준 입력"
+     onChange={event=>{
+      const value=event.target.value;
+      setThreshold(value);
+      try{if(value)localStorage.setItem(storageKey,value);else localStorage.removeItem(storageKey);}catch{/* Current view still works. */}
+     }}/>
+   </label>}
+   <p role="status" className={needsReview?'error-msg':undefined}>
+    {delta===null?'같은 조건에서 서로 다른 날짜의 측정값 2개와 0보다 큰 이전 값이 필요합니다.':
+     '직전 측정 대비 '+displayDelta+(needsReview?' · 기준 도달, 긴급보수 검토 필요':hasThreshold?' · 입력한 검토 기준 미도달':' · 검토 기준 미설정')}
+   </p>
+   {needsReview&&isOwner&&onDraft&&latest&&previous&&<button type="button" className="primary" onClick={()=>onDraft(
+    '검토 지표: '+metric.label+'\n이전: '+readLine(previous)+'\n최근: '+readLine(latest)+'\n측정 조건: '+latest.conditions+
+    '\n변화율: '+displayDelta+' / 입력한 검토 기준: ±'+thresholdNumber+'%\n동일 조건 재측정과 현장 점검으로 보수 범위를 확인할 것.'
+   )}>긴급보수 검토 초안 작성</button>}
+  </>}
+ </section>;
+}
+
 export default function CementFftComparison({isOwner}:{isOwner:boolean}){
  const [rows,setRows]=useState<Reading[]>([]);
  const [source,setSource]=useState<Source>('video');
@@ -31,10 +121,7 @@ export default function CementFftComparison({isOwner}:{isOwner:boolean}){
   void (async()=>{
    if(!supabase)return;
    try{
-    const {data,error}=await supabase.from('hdc_v2_fft_comparisons')
-     .select('id,measured_at,source,reference,conditions,interval_sec,frequency_hz,impacts_per_min,velocity_rms,impact_count,observed_seconds')
-     .order('measured_at',{ascending:false}).order('created_at',{ascending:false}).order('id').limit(100);
-    if(error)throw error;
+    const data=await loadComparisonRows();
     if(active){setRows(data);setLoadState('ready');}
    }catch{
     if(active)setLoadState('error');
