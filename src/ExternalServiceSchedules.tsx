@@ -13,7 +13,7 @@ const checks=[
  '냉각수·냉각계통, 배터리, 경적·후진경보등 · 상태와 작동 확인',
  '지게차 포크·마스트·체인 / 휠로더 버킷·핀·링크 · 장비별 마모와 유격 확인',
 ];
-type Service={equipment_key:string;last_service_date:string;interval_months:number;vendor:string};
+type Service={equipment_key:string;last_service_date:string|null;interval_months:number;vendor:string;history_date:string|null;history_summary:string;history_sources:string[]};
 const table='hdc_v2_external_service_schedules';
 const todayKst=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
 function nextDate(date:string,months:number){
@@ -32,7 +32,7 @@ export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boole
  useEffect(()=>{
   let active=true;
   async function load(){
-   const {data,error}=await supabase.from(table).select('equipment_key,last_service_date,interval_months,vendor');
+   const {data,error}=await supabase.from(table).select('equipment_key,last_service_date,interval_months,vendor,history_date,history_summary,history_sources');
    if(!active)return;
    if(error){setLoadError(true);return;}
    setRows(data??[]);
@@ -42,7 +42,7 @@ export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boole
  },[]);
  const items=equipment.map(([key,label])=>{
   const service=rows?.find(row=>row.equipment_key===key);
-  const date=service?nextDate(service.last_service_date,service.interval_months):'';
+  const date=service?.last_service_date?nextDate(service.last_service_date,service.interval_months):'';
   const left=date?(Date.parse(date)-Date.parse(today))/86400000:null;
   return {key,label,service,date,left};
  }).sort((a,b)=>(a.left??Infinity)-(b.left??Infinity));
@@ -56,14 +56,14 @@ export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boole
   const date=String(form.get('last'));
   const months=Number(form.get('cycle'));
   if(!date||date>today||!Number.isInteger(months)||months<1||months>120){
-   setNotice('최근 외부 정비 기준일과 1~120개월 주기를 확인해 주세요.');return;
+   setNotice('정기점검 기준일과 1~120개월 주기를 확인해 주세요.');return;
   }
   setSaving(true);setNotice('');
   try{
    const value={equipment_key:key,last_service_date:date,interval_months:months,vendor:String(form.get('vendor')??'').trim()};
-   const {error}=await supabase.from(table).upsert(value);
+   const {data,error}=await supabase.from(table).upsert(value).select().single();
    if(error)throw error;
-   setRows(current=>[...(current??[]).filter(row=>row.equipment_key!==key),value]);
+   setRows(current=>[...(current??[]).filter(row=>row.equipment_key!==key),data]);
    setEditing('');setNotice('외부 정비점검 일정을 저장했습니다.');
   }catch{setNotice('일정을 저장하지 못했습니다. 다시 시도해 주세요.');}
   finally{setSaving(false);}
@@ -73,10 +73,10 @@ export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boole
   <h2>지게차·휠로더 외부 정비점검</h2>
   {loadError?<p role="alert">서버에서 외부 정비점검 일정을 불러오지 못했습니다.</p>:rows===null?<p role="status">점검 일정 조회 중…</p>:<>
    <p role="status" className={overdue||upcoming?'error-msg priority-pulse':undefined}>
-    기한 경과 {overdue}건 · 30일 이내 {upcoming}건 · 기준 등록 필요 {items.filter(item=>!item.service).length}대
+    기한 경과 {overdue}건 · 30일 이내 {upcoming}건 · 기준 등록 필요 {items.filter(item=>!item.date).length}대
    </p>
    {onOpen?<button type="button" className="secondary" onClick={onOpen}>외부 정비점검 일정 보기 ↗</button>:<>
-    <p>최근 외부 정비 기준일과 점검 주기로 다음 점검일을 계산합니다. 6개월을 입력하면 완료일 기준 6개월 뒤 점검으로 표시됩니다.</p>
+    <p>기본 6개월은 사내 관리 기준입니다. 확인된 정기점검 기준일에 관리 주기를 더해 다음 점검일을 계산합니다. 개별 고장 수리·부품 구매는 정기점검과 구분합니다.</p>
     <details className="dashboard-disclosure" open><summary>외부업체 기본 점검 항목</summary>
      <ul>{checks.map(item=><li key={item}>{item}</li>)}</ul>
      <p className="footnote">실제 교환 항목과 주기는 장비별 매뉴얼과 업체 점검 결과를 확인해 적용합니다.</p>
@@ -84,18 +84,20 @@ export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boole
     {notice&&<p role="status">{notice}</p>}
     {items.map(({key,label,service,date,left})=><article key={key} className="ob-evidence">
      <h3>{label}</h3>
-     {key==='80D-9'&&<p className="footnote">장비이력카드 · 2026-06-25 유진사 엔진오일 교환. 필터 교환 여부는 확인 필요.</p>}
-     {service?<><p>최근 점검 {service.last_service_date} · {service.interval_months}개월 주기{service.vendor?' · 업체 '+service.vendor:''}</p>
-      <p className={left!==null&&left<=30?'error-msg':undefined}><strong>다음 점검일 {date}</strong> · {left===0?'오늘 점검 필요':left!==null&&left<0?'기한 '+Math.abs(left)+'일 경과':left+'일 남음'}</p></>:<p>최근 외부 점검일·주기 확인 필요</p>}
+     {service?.history_date&&<p><strong>최근 확인된 정비 {service.history_date}</strong> · {service.history_summary}</p>}
+     {!!service?.history_sources.length&&<details className="dashboard-disclosure"><summary>정비 이력 출처</summary><ul>{service.history_sources.map(source=><li key={source}>{source}</li>)}</ul></details>}
+     <p>사내 관리 주기 {service?.interval_months??6}개월</p>
+     {date?<><p>정기점검 기준일 {service?.last_service_date}{service?.vendor?' · 업체 '+service.vendor:''}</p>
+      <p className={left!==null&&left<=30?'error-msg':undefined}><strong>다음 점검일 {date}</strong> · {left===0?'오늘 점검 필요':left!==null&&left<0?'기한 '+Math.abs(left)+'일 경과':left+'일 남음'}</p></>:<p>정기점검 기준일 확인 필요</p>}
      {isOwner&&(editing===key?<form onSubmit={event=>void save(event,key)}>
       <div className="form-grid">
-       <label>최근 외부 점검 완료일<input name="last" type="date" max={today} required defaultValue={service?.last_service_date}/></label>
-       <label>외부 점검 주기(개월)<input name="cycle" type="number" min="1" max="120" step="1" required placeholder="예: 6" defaultValue={service?.interval_months}/></label>
+       <label>최근 외부 점검 완료일<input name="last" type="date" max={today} required defaultValue={service?.last_service_date??''}/></label>
+       <label>사내 관리 주기(개월)<input name="cycle" type="number" min="1" max="120" step="1" required placeholder="예: 6" defaultValue={service?.interval_months??6}/></label>
        <label>외부 정비업체<input name="vendor" maxLength={120} defaultValue={service?.vendor}/></label>
       </div>
       <button type="submit" className="primary" disabled={saving}>점검 일정 저장</button>
       <button type="button" className="secondary" disabled={saving} onClick={()=>setEditing('')}>취소</button>
-     </form>:<button type="button" className="secondary" disabled={saving} onClick={()=>{setEditing(key);setNotice('');}}>{service?'일정 수정':'점검 기준 등록'}</button>)}
+     </form>:<button type="button" className="secondary" disabled={saving} onClick={()=>{setEditing(key);setNotice('');}}>{date?'일정 수정':'점검 기준 등록'}</button>)}
     </article>)}
    </>}
   </>}
