@@ -1,0 +1,1 @@
+update storage.buckets set allowed_mime_types=array_append(allowed_mime_types,'application/vnd.ms-excel') where id='hdc-v2-fft-session-files' and not public and not ('application/vnd.ms-excel'=any(allowed_mime_types));
