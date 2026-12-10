@@ -10,6 +10,12 @@ const signature=(r:SafetyInspection)=>JSON.stringify({cadence:r.cadence,inspecti
 const resultLabels:SafetyResult[]=['양호','불량','해당없음','미점검'];
 const defaultStandard='현장 기준과 확인 결과를 적습니다.';
 
+const fireSafetyLawUrl = 'https://law.go.kr/LSW/lsInfoP.do?lsiSeq=290451';
+const fireSafetyItem = {
+ name: '소방시설 외관 및 이상 여부',
+ standard: '소방시설법 시행령 제19조(내용연수 설정대상 소방용품) ① 법 제17조제1항 후단에 따라 내용연수를 설정해야 하는 소방용품은 분말형태의 소화약제를 사용하는 소화기로 한다. ② 제1항에 따른 소방용품의 내용연수는 10년으로 한다. 설치 장치의 적용 여부는 형식승인 분류를 확인한다. ' + fireSafetyLawUrl
+};
+
 type SafetyDraft = {record: SafetyInspection; saved: SafetyInspection | null};
 
 function readSafetyDraft(key: string): SafetyDraft | null {
@@ -87,7 +93,12 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
   catch(e){setError(e instanceof Error?e.message:'저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.');}
   finally{setSaving(false);}
  }
- function addItem(){if(!record)return;setRecord({...record,items:[...record.items,{id:crypto.randomUUID(),name:'추가 점검 항목',standard:defaultStandard,result:'미점검',note:'',custom:true}]});}
+ function addItem(definition = {name:'추가 점검 항목', standard:defaultStandard}) {
+  setRecord(current => current ? {
+   ...current,
+   items: [...current.items, {id:crypto.randomUUID(), ...definition, result:'미점검', note:'', custom:true}]
+  } : current);
+ }
  function removeItem(itemId:string){if(!record)return;setRecord({...record,items:record.items.filter(item=>item.id!==itemId)});}
  const canPrint=!!saved&&!dirty;
  return <DashboardDisclosure label="일·주·월 안전점검 기록" open><section className="safety-inspection-root">
@@ -104,8 +115,11 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
       <div className="card-heading safety-form-heading"><div><span className="safety-eyebrow">{record.cadence.toUpperCase()} SAFETY CHECK</span><h2>{record.cadence} 안전점검표</h2><p>{record.status==='완료'?'점검 완료 기록':'작성 중 · 저장 후 다른 기기에서도 조회'}{record.version?' · 버전 '+record.version:''}</p></div><span className={'safety-status '+(defects.length?'issue':'')}>{defects.length?'불량 '+defects.length+'건':record.status}</span></div>
       <div className="safety-fields"><label>점검일<input type="date" value={record.inspection_date} disabled={mode==='view'} onChange={e=>patch({inspection_date:e.target.value})}/></label><label>점검 구역·공정<input maxLength={120} placeholder="예: 홀1 · 절단 작업구역" value={record.area} disabled={mode==='view'} onChange={e=>patch({area:e.target.value})}/></label><label>점검자<input maxLength={100} placeholder="점검자 이름" value={record.inspector} disabled={mode==='view'} onChange={e=>patch({inspector:e.target.value})}/></label><label>근무조·시간대<input maxLength={80} placeholder="선택 입력" value={record.shift} disabled={mode==='view'} onChange={e=>patch({shift:e.target.value})}/></label></div>
       {defects.length>0&&<div className="safety-alert" role="status"><b>부적합 {defects.length}건</b><span>점검 완료 여부와 위험 해소 여부는 다릅니다. 현장 안전조치를 하고 아래 후속 조치사항을 기록하세요. 보전 작업은 자동 접수되지 않습니다.</span></div>}
-      <div className="safety-check-list">{record.items.map((item,index)=><article className={'safety-check-row '+(item.result==='불량'?'is-issue':'')} key={item.id}><div className="safety-check-heading"><span>{String(index+1).padStart(2,'0')}</span><div className="safety-item-definition">{mode==='edit'?<><label>점검 항목<input maxLength={160} value={item.name} onChange={e=>patchItem(item.id,{name:e.target.value})}/></label><label>확인 기준<input maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/></label></>:<><b>{item.name}</b><small>{item.standard}</small></>}</div></div><div className="safety-result-buttons" role="group" aria-label={item.name+' 결과'}>{resultLabels.map(result=><button type="button" key={result} disabled={mode==='view'} aria-pressed={item.result===result} className={(item.result===result?'chosen ':'')+(result==='불량'?'bad':'')} onClick={()=>patchItem(item.id,{result})}>{result}</button>)}</div>{mode==='edit'&&<div className="safety-item-note"><label>{item.result==='불량'?'불량 내용·임시조치 (필수)':'점검 메모'}<input maxLength={500} placeholder={item.result==='불량'?'확인한 위험과 임시조치를 기록하세요':'필요한 경우 메모'} value={item.note} onChange={e=>patchItem(item.id,{note:e.target.value})}/></label>{item.custom&&<button type="button" className="text-btn danger-text" onClick={()=>removeItem(item.id)}>추가 항목 삭제</button>}</div>}{mode==='view'&&item.note&&<p className="safety-saved-note">점검 메모: {item.note}</p>}</article>)}</div>
-      {mode==='edit'&&<button type="button" className="secondary safety-add-item" onClick={addItem}>+ 현장 추가 항목</button>}
+      <div className="safety-check-list">{record.items.map((item,index)=><article className={'safety-check-row '+(item.result==='불량'?'is-issue':'')} key={item.id}><div className="safety-check-heading"><span>{String(index+1).padStart(2,'0')}</span><div className="safety-item-definition">{mode==='edit'?<><label>점검 항목<input maxLength={160} value={item.name} onChange={e=>patchItem(item.id,{name:e.target.value})}/></label><label>확인 기준{item.standard.includes(fireSafetyLawUrl)?<textarea rows={4} maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>:<input maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>}</label></>:<><b>{item.name}</b><small>{item.standard}</small></>}</div></div><div className="safety-result-buttons" role="group" aria-label={item.name+' 결과'}>{resultLabels.map(result=><button type="button" key={result} disabled={mode==='view'} aria-pressed={item.result===result} className={(item.result===result?'chosen ':'')+(result==='불량'?'bad':'')} onClick={()=>patchItem(item.id,{result})}>{result}</button>)}</div>{mode==='edit'&&<div className="safety-item-note"><label>{item.result==='불량'?'불량 내용·임시조치 (필수)':'점검 메모'}<input maxLength={500} placeholder={item.result==='불량'?'확인한 위험과 임시조치를 기록하세요':'필요한 경우 메모'} value={item.note} onChange={e=>patchItem(item.id,{note:e.target.value})}/></label>{item.custom&&<button type="button" className="text-btn danger-text" onClick={()=>removeItem(item.id)}>추가 항목 삭제</button>}</div>}{mode==='view'&&item.note&&<p className="safety-saved-note">점검 메모: {item.note}</p>}</article>)}</div>
+      {mode==='edit'&&<>
+       <button type="button" className="secondary safety-add-item" onClick={()=>addItem()}>+ 현장 추가 항목</button>
+       {record.cadence==='일별'&&<button type="button" className="secondary safety-add-item" disabled={saving||record.items.some(item=>item.name===fireSafetyItem.name)} onClick={()=>addItem(fireSafetyItem)}>+ 소방시설 점검 항목</button>}
+      </>}
       <label className="safety-follow-up">후속 조치·담당·기한{defects.length>0&&<b> 불량 발견 시 필수</b>}<textarea maxLength={2000} disabled={mode==='view'} placeholder="예: 작업구역 임시 통제, 담당자·후속 요청·목표일을 기록하세요. 정비 요청은 별도 접수 절차를 사용합니다." value={record.follow_up} onChange={e=>patch({follow_up:e.target.value})}/></label>
       <div className="safety-form-note"><b>사용 범위</b><span>현장 안전 확인용 기록표입니다. 법정 검사, 위험성평가, 자격자 점검 및 회사 승인 절차를 대체하지 않습니다. 각 항목은 현장 기준에 맞게 추가·수정해 사용하세요.</span></div>
       {error&&<div role="alert" className="error-msg safety-error">{error}</div>}
