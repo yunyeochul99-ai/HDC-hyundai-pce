@@ -55,7 +55,7 @@ export default function MissingWorkRecords({records,userName,isOwner,onOpen}:{
     <span><strong>{record.title}</strong><br/>
     <small>{record.date} · {record.equipmentName} · {record.assignee.trim()||'담당 미지정'}</small><br/>
     <small>미입력 · {fields.map(field=>field.label).join(' · ')}</small></span>
-    <span>{isOwner?'보완 입력':'기록 열기'} ↗</span>
+    <span>{isOwner||record.assignee.trim()===mine?'보완 입력':'기록 열기'} ↗</span>
    </button>)}
   {visible.length>limit&&<button type="button" className="secondary" onClick={()=>setLimit(limit+8)}>미입력 작업 더 보기</button>}
  </section>;

@@ -2,3 +2,10 @@
 @media(max-width:1000px){.planning-columns{grid-template-columns:repeat(2,minmax(0,1fr))}.maintenance-purpose{align-items:flex-start;flex-direction:column}.maintenance-metrics{gap:9px}.maintenance-metrics button{padding:13px}}
 @media(max-width:620px){.planning-columns{grid-template-columns:1fr}.planning-checks{grid-template-columns:1fr}.work-planning-fields{padding:13px}.planning-section-head{flex-wrap:wrap}.planning-review{align-items:flex-start;flex-direction:column}.planning-review label{width:100%}.maintenance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.maintenance-purpose{padding:16px}.maintenance-purpose h2{font-size:16px}.maintenance-cost{align-items:flex-start;flex-direction:column;gap:8px}.maintenance-cost p{text-align:left}.mobile-nav{grid-template-columns:repeat(8,minmax(0,1fr))}.mobile-nav button{font-size:8px}}
 @media print{.planning-columns{grid-template-columns:repeat(2,1fr)}.planning-lane,.maintenance-cost{break-inside:avoid}.maintenance-purpose button{display:none}}
+.facility-review label.no-downtime-option,.work-planning-fields label.no-downtime-option{
+ display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:36px;
+ color:#ad1025;font-size:14px;font-weight:800
+}
+.facility-review label.no-downtime-option input[type=checkbox],.work-planning-fields label.no-downtime-option input[type=checkbox]{
+ flex:0 0 auto;width:17px;min-width:17px;height:17px;min-height:17px;margin:0;padding:0;accent-color:#c8102e
+}
