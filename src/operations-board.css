@@ -131,3 +131,17 @@
  0%,100%{color:#a51d24}
  50%{color:#d44534}
 }
+
+.ob-production-history .ob-history-downtime{
+ color:#9c1820;
+ font-weight:750;
+}
+.ob-production-history .ob-history-downtime strong{
+ color:inherit;
+ font-size:1.18rem;
+ line-height:1.2;
+ font-weight:800;
+ font-variant-numeric:tabular-nums;
+}
+.ob-production-history .ob-history-downtime.unknown{color:#785018}
+.ob-production-history .ob-history-downtime.no-stop{color:#146244}
