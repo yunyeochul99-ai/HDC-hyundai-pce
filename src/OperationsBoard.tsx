@@ -62,11 +62,11 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const selectedPeriod=reportPeriod?dateRange(reportYear+'-'+(reportMonth||'01')+'-01',reportMonth?'month':'year'):undefined;
  const board=buildOperations(records,plans,today,reportPeriod?(reportMonth?'month':'year'):range,selectedPeriod);
  const safetyFindings=(safetyRows??[])
-  .filter(row=>row.inspection_date>=board.start&&row.inspection_date<=board.end)
   .flatMap(row=>row.items.filter(item=>item.result==='불량'&&item.excludedResult===undefined)
    .map(item=>({key:row.id+':'+item.id,id:row.id,date:row.inspection_date,area:row.area||'구역 미기재',name:item.name,actionRecorded:hasRecordedSafetyAction(item.action)})));
- const pendingSafetyCount=safetyFindings.filter(item=>!item.actionRecorded).length;
- const latestSafetyFinding=safetyFindings.find(item=>!item.actionRecorded)??safetyFindings[0];
+ const pendingSafetyFindings=safetyFindings.filter(item=>!item.actionRecorded);
+ const periodSafetyFindings=safetyFindings.filter(item=>item.date>=board.start&&item.date<=board.end);
+ const recordedSafetyCount=periodSafetyFindings.filter(item=>item.actionRecorded).length;
  const emergency=board.emergencyRepairs;
  const now=Date.now();
  const stopped=records.filter(record=>{
@@ -223,20 +223,20 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    </div>
    <section className="ob-evidence" aria-label="안전점검 후속 조치">
     <h3>안전점검 · 후속 조치</h3>
-    {safetyError?<p role="status">안전점검 기록을 불러오지 못했습니다.</p>:safetyRows===null?<p role="status">안전점검 기록 확인 중…</p>:latestSafetyFinding?<>
-     <button type="button" className="secondary" onClick={()=>onSafetyRecord(latestSafetyFinding.id)}>
-      불량 발견 <strong>{safetyFindings.length}건</strong> · 조치 확인 필요 {pendingSafetyCount}건 · 조치 기록 {safetyFindings.length-pendingSafetyCount}건
-     </button>
-     <button type="button" className="text-btn" onClick={()=>onSafetyRecord(latestSafetyFinding.id)}>
-      {latestSafetyFinding.area} · {latestSafetyFinding.name} ↗
-     </button>
-     {safetyFindings.length>1&&<details className="ob-disclosure">
-      <summary>선택 기간의 불량 항목 · {safetyFindings.length}건</summary>
-      <ul>{safetyFindings.map(item=><li key={item.key}>
+    {safetyError?<p role="status">안전점검 기록을 불러오지 못했습니다.</p>:safetyRows===null?<p role="status">안전점검 기록 확인 중…</p>:<>
+     <details className="ob-disclosure" open>
+      <summary>조치 확인 필요 · 전체 기간 <strong>{pendingSafetyFindings.length}건</strong></summary>
+      {pendingSafetyFindings.length?<ul>{pendingSafetyFindings.map(item=><li key={item.key}>
+       <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} ↗</button>
+      </li>)}</ul>:<p>조치 확인이 필요한 안전점검 항목이 없습니다.</p>}
+     </details>
+     <details className="ob-disclosure">
+      <summary>선택 기간의 불량 발견 {periodSafetyFindings.length}건 · 조치 기록 {recordedSafetyCount}건</summary>
+      {periodSafetyFindings.length?<ul>{periodSafetyFindings.map(item=><li key={item.key}>
        <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} · {item.actionRecorded?'조치 기록 있음':'조치 확인 필요'} ↗</button>
-      </li>)}</ul>
-     </details>}
-    </>:<p>선택 기간에 불량으로 기록된 안전점검 항목이 없습니다.</p>}
+      </li>)}</ul>:<p>선택 기간에 불량으로 기록된 안전점검 항목이 없습니다.</p>}
+     </details>
+    </>}
    </section>
    <details className="ob-disclosure ob-production-history" ref={historyPanel}>
     <summary>생산 차질 대응 이력</summary>
