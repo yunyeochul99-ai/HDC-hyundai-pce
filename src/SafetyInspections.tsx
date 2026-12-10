@@ -29,7 +29,7 @@ function readSafetyDraft(key: string): SafetyDraft | null {
  }
 }
 
-export default function SafetyInspections({userId,userName,isOwner}:{userId:string;userName:string;isOwner:boolean}){
+export default function SafetyInspections({userId,userName,isOwner,initialRecordId}:{userId:string;userName:string;isOwner:boolean;initialRecordId?:string}){
  const [rows,setRows]=useState<SafetyInspection[]>([]);
  const draftKey = 'hdc:safety-draft:' + userId;
  const [draft] = useState(() => readSafetyDraft(draftKey));
@@ -55,18 +55,25 @@ export default function SafetyInspections({userId,userName,isOwner}:{userId:stri
   }
  }, [draftKey, dirty, record, saved]);
 
- async function refresh() {
+ async function refresh(openInitial=false) {
   setLoading(true);
   setListError('');
   try {
-   setRows(await loadSafetyInspections());
+   const nextRows=await loadSafetyInspections();
+   setRows(nextRows);
+   if(openInitial&&initialRecordId){
+    const target=nextRows.find(row=>row.id===initialRecordId);
+    if(target&&!draft)openSaved(target);
+    else if(target)setPeriod(target.cadence);
+    else setListError('선택한 안전점검 기록을 찾을 수 없습니다.');
+   }
   } catch (e) {
    setListError(e instanceof Error ? e.message : '안전점검 기록을 불러오지 못했습니다.');
   } finally {
    setLoading(false);
   }
  }
- useEffect(()=>{void refresh();},[]);
+ useEffect(()=>{void refresh(true);},[]);
  const visible=rows.filter(r=>r.cadence===period);
  function startNew(){if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 새 점검표를 작성할까요?'))return;const next=newSafetyInspection(period,userName);setRecord(next);setSaved(null);setMode('edit');setError('');setNotice('');}
  function openSaved(row:SafetyInspection){if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 다른 기록을 열까요?'))return;setRecord(row);setSaved(row);setPeriod(row.cadence);setMode(row.status==='작성중'&&(isOwner||row.created_by===userId)?'edit':'view');setError('');setNotice('');}
