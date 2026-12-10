@@ -145,3 +145,19 @@
 }
 .ob-production-history .ob-history-downtime.unknown{color:#785018}
 .ob-production-history .ob-history-downtime.no-stop{color:#146244}
+
+.ob-priority-production .ob-impact-alert > summary{
+ color:#a81720;
+ font-size:1rem;
+ font-weight:800;
+ line-height:1.4;
+}
+@media (prefers-reduced-motion: no-preference){
+ .ob-priority-production .ob-impact-alert > summary:not(:hover):not(:focus-visible){
+  animation:ob-impact-alert-text 1.2s ease-in-out infinite;
+ }
+}
+@keyframes ob-impact-alert-text{
+ 0%,100%{color:#a81720}
+ 50%{color:#ce392e}
+}
