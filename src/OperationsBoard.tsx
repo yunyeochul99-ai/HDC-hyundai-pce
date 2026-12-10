@@ -163,7 +163,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    <h3 id="ob-production-now">생산 차질과 대응</h3>
    {stopped.length?stopped.map(record=>task(record,<><b>설비 정지 · 재가동 기록 없음</b><small>정지 {record.planning?.downtimeStartAt?.replace('T',' ')}</small><small>다음 확인 · 재가동 여부와 실제 시각</small></>))
     :<p className="ob-empty">재가동 미기록 0건</p>}
-   {impactReported.length>0&&<details className="ob-disclosure"><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
+   {impactReported.length>0&&<details className="ob-disclosure ob-impact-alert" open><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
     {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b><small>다음 확인 · {workStep(record)}</small></>))}
    </details>}
    <div className="ob-history-shortcuts">
