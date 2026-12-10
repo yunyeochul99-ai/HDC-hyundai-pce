@@ -1,4 +1,5 @@
 import {HistoricalLossCard} from './PreventiveData';
+import {CementFftEarlyWarning} from './CementFftComparison';
 import {CostEvidence} from './CostEvidence';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {buildOperations,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
@@ -30,7 +31,8 @@ function ProductionDelayEstimate({titleOptions}:{titleOptions:{id:string;title:s
  </details>;
 }
 
-export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterProductionEffects,afterActions,onIntake,onEvidenceEdit,onSafetyRecord,receiverName}:{
+export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterProductionEffects,afterActions,onIntake,onEvidenceEdit,onSafetyRecord,receiverName,onCementRepairDraft}:{
+ onCementRepairDraft?:(evidence:string)=>void;
  receiverName?:(record:OpsRecord)=>string|undefined;
  onSafetyRecord:(id:string)=>void;
  records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string)=>void;onPlan:(id:string)=>void;
@@ -174,6 +176,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    {impactReported.length>0&&<details className="ob-disclosure ob-impact-alert" open><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
     {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b><small>다음 확인 · {workStep(record)}</small></>))}
    </details>}
+   {impactReported.some(record=>record.equipmentId==='USR-CEMENT-ELEVATOR')&&<CementFftEarlyWarning isOwner={isOwner} onMeasurements={()=>onGo('fft')} onDraft={onCementRepairDraft}/>}
    <div className="ob-history-shortcuts">
     <button type="button" className={'secondary ob-completed-responses'+(responses.length?' has-responses':'')} onClick={()=>openHistory('selected')}>
      <span>완료된 생산 차질 대응</span>{' '}
