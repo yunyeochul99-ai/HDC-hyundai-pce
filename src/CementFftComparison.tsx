@@ -36,7 +36,10 @@ export function CementFftEarlyWarning({isOwner,onMeasurements,onDraft}:TrendProp
  const [loadError,setLoadError]=useState(false);
  const [metricKey,setMetricKey]=useState<Metric>('interval_sec');
  const [condition,setCondition]=useState('');
- const [threshold,setThreshold]=useState('');
+ const [criteria,setCriteria]=useState<Record<string,number|null>>({});
+ const [criteriaState,setCriteriaState]=useState<'loading'|'ready'|'error'>('loading');
+ const [savingCriterion,setSavingCriterion]=useState(false);
+ const [criterionNotice,setCriterionNotice]=useState<{key:string;text:string}>();
  const metric=trendMetrics.find(value=>value.key===metricKey)??trendMetrics[0];
 
  useEffect(()=>{
@@ -57,18 +60,50 @@ export function CementFftEarlyWarning({isOwner,onMeasurements,onDraft}:TrendProp
   seenDates.add(row.measured_at);
   trendRows.push(row);
  }
- const storageKey=selectedCondition?'hdc:cement-fft-review:'+metric.key+':'+selectedCondition:'';
+ const criterionKey=metric.key+':'+selectedCondition;
  useEffect(()=>{
-  try{setThreshold(storageKey?localStorage.getItem(storageKey)??'':'');}
-  catch{setThreshold('');}
- },[storageKey]);
+  let active=true;
+  async function loadCriteria(){
+   const {data,error}=await supabase.from('hdc_v2_fft_warning_thresholds').select('metric,condition_key,threshold_percent');
+   if(!active)return;
+   if(error){setCriteriaState('error');return;}
+   setCriteria(Object.fromEntries((data??[]).map(row=>[row.metric+':'+row.condition_key,row.threshold_percent])));
+   setCriteriaState('ready');
+  }
+  void loadCriteria();
+  return ()=>{active=false;};
+ },[]);
+
+ async function saveCriterion(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!isOwner||savingCriterion||!selectedCondition||criteriaState!=='ready')return;
+  const input=String(new FormData(event.currentTarget).get('threshold')??'').trim();
+  const value=input===''?null:Number(input);
+  if(value!==null&&(!Number.isFinite(value)||value<=0)){
+   setCriterionNotice({key:criterionKey,text:'0보다 큰 기준을 입력해 주세요.'});
+   return;
+  }
+  setSavingCriterion(true);
+  setCriterionNotice(undefined);
+  try{
+   const {error}=await supabase.from('hdc_v2_fft_warning_thresholds').upsert({
+    metric:metric.key,condition_key:selectedCondition,threshold_percent:value,
+   },{onConflict:'metric,condition_key'});
+   if(error)throw error;
+   setCriteria(previous=>({...previous,[criterionKey]:value}));
+   setCriterionNotice({key:criterionKey,text:value===null?'공유 기준을 해제했습니다.':'공유 기준을 저장했습니다.'});
+  }catch{
+   setCriterionNotice({key:criterionKey,text:'공유 기준을 저장하지 못했습니다. 다시 시도해 주세요.'});
+  }finally{
+   setSavingCriterion(false);
+  }
+ }
 
  const latest=trendRows[0],previous=trendRows[1];
  const currentValue=latest?.[metric.key],previousValue=previous?.[metric.key];
  const delta=currentValue!=null&&previousValue!=null&&previousValue>0?(currentValue-previousValue)/previousValue*100:null;
- const thresholdNumber=Number(threshold);
- const hasThreshold=threshold.trim()!==''&&Number.isFinite(thresholdNumber)&&thresholdNumber>0;
- const needsReview=delta!==null&&hasThreshold&&Math.abs(delta)>=thresholdNumber;
+ const thresholdNumber=criteriaState==='ready'?criteria[criterionKey]??null:null;
+ const needsReview=delta!==null&&thresholdNumber!==null&&Math.abs(delta)>=thresholdNumber;
  const max=Math.max(1,...trendRows.slice(0,6).map(row=>row[metric.key]??0));
  const displayDelta=delta===null?'':(delta>=0?'+':'')+numberFormat.format(delta)+'%';
  const readLine=(row:Reading)=>row.measured_at+' · '+row.reference+' · '+numberFormat.format(row[metric.key]??0)+' '+metric.unit;
@@ -89,21 +124,24 @@ export function CementFftEarlyWarning({isOwner,onMeasurements,onDraft}:TrendProp
      <meter min={0} max={max} value={row[metric.key]??0} aria-label={readLine(row)} style={{width:'100%',maxWidth:360}}/>
     </li>)}
    </ol>:<p>측정 조건이 확인된 비교값을 추가해 주세요.</p>}
-   {conditions.size>0&&<label>변화율 검토 기준 (%) · 이 브라우저
-    <input type="number" min="0.1" step="any" value={threshold} placeholder="현장 검토 기준 입력"
-     onChange={event=>{
-      const value=event.target.value;
-      setThreshold(value);
-      try{if(value)localStorage.setItem(storageKey,value);else localStorage.removeItem(storageKey);}catch{/* Current view still works. */}
-     }}/>
-   </label>}
+   {criteriaState==='error'&&<p role="alert">서버의 공유 기준을 불러오지 못했습니다. 화면을 새로고침해 주세요.</p>}
+   {criteriaState==='loading'&&<p role="status">공유 기준 조회 중…</p>}
+   {selectedCondition&&criteriaState==='ready'&&<>
+    <p>서버 공유 기준 {thresholdNumber===null?'미설정':'±'+numberFormat.format(thresholdNumber)+'%'}</p>
+    {isOwner&&<form key={criterionKey+'='+thresholdNumber} onSubmit={saveCriterion}>
+     <label>변화율 검토 기준 (%) <input type="number" min="0" step="any" name="threshold"
+      defaultValue={thresholdNumber??''} placeholder="비워서 저장하면 기준 해제" disabled={savingCriterion}/></label>
+     <button type="submit" className="secondary" disabled={savingCriterion}>공유 기준 저장</button>
+    </form>}
+    {criterionNotice?.key===criterionKey&&<p role="status">{criterionNotice.text}</p>}
+   </>}
    <p role="status" className={needsReview?'error-msg':undefined}>
     {delta===null?'같은 조건에서 서로 다른 날짜의 측정값 2개와 0보다 큰 이전 값이 필요합니다.':
-     '직전 측정 대비 '+displayDelta+(needsReview?' · 기준 도달, 긴급보수 검토 필요':hasThreshold?' · 입력한 검토 기준 미도달':' · 검토 기준 미설정')}
+     '직전 측정 대비 '+displayDelta+(needsReview?' · 기준 도달, 긴급보수 검토 필요':thresholdNumber!==null?' · 공유 기준 미도달':criteriaState==='ready'?' · 공유 기준 미설정':' · 경보 판정 대기')}
    </p>
    {needsReview&&isOwner&&onDraft&&latest&&previous&&<button type="button" className="primary" onClick={()=>onDraft(
     '검토 지표: '+metric.label+'\n이전: '+readLine(previous)+'\n최근: '+readLine(latest)+'\n측정 조건: '+latest.conditions+
-    '\n변화율: '+displayDelta+' / 입력한 검토 기준: ±'+thresholdNumber+'%\n동일 조건 재측정과 현장 점검으로 보수 범위를 확인할 것.'
+    '\n변화율: '+displayDelta+' / 서버 공유 기준: ±'+thresholdNumber+'%\n동일 조건 재측정과 현장 점검으로 보수 범위를 확인할 것.'
    )}>긴급보수 검토 초안 작성</button>}
   </>}
  </section>;
