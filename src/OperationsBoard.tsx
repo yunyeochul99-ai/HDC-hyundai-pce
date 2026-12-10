@@ -30,7 +30,8 @@ function ProductionDelayEstimate({titleOptions}:{titleOptions:{id:string;title:s
  </details>;
 }
 
-export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterProductionEffects,afterActions,onIntake,onEvidenceEdit,onSafetyRecord}:{
+export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterProductionEffects,afterActions,onIntake,onEvidenceEdit,onSafetyRecord,receiverName}:{
+ receiverName?:(record:OpsRecord)=>string|undefined;
  onSafetyRecord:(id:string)=>void;
  records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string)=>void;onPlan:(id:string)=>void;
  onGo:(tab:string)=>void;onIntake:(view:'오늘 예방점검'|'이상 접수')=>void;costCase:ReactNode;isOwner:boolean;afterProductionEffects?:ReactNode;afterActions?:ReactNode;
@@ -195,6 +196,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
       const missing=[missingCost&&'실제 비용',missingDowntime&&'설비 정지·재가동 시각'].filter(Boolean).join(' · ');
       return <button key={record.id} type="button" className="ob-urgent-record" onClick={()=>missing&&isOwner?onEvidenceEdit(record.id,field):onRecord(record.id)}>
        <b>{record.title}</b><small>{missing?`${missing} 미기록`:record.planning?.downtimeNone?'비용 기록 있음 · 설비 정지 없음':'비용·정지시간 기록 있음'}</small>
+       <small>접수자 · {receiverName?.(record)||'접수 이력 미확인'}</small>
        <small>{missingDowntime&&!isOwner?'정지·재가동 기록 열기 ↗':missing&&isOwner?'근거 입력 ↗':'기록 보기 ↗'}</small>
       </button>;
      })}
