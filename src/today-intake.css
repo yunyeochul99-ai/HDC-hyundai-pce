@@ -101,3 +101,19 @@
   outline-offset: 1px;
   text-decoration: underline;
 }
+
+.today-intake-status.awaiting-intake {
+  background: #ffd480;
+  box-shadow: 0 0 0 1px #b3620a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .today-intake-status.awaiting-intake {
+    animation: today-intake-awaiting 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes today-intake-awaiting {
+  0%, 100% { background: #ffd480; }
+  50% { background: #fff4d6; }
+}
