@@ -95,6 +95,15 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    &&(!historyEquipment||record.equipmentName===historyEquipment)
    &&historyTerms.every(term=>searchable.includes(term));
  });
+ const historyWithDowntime=historyRows.map(row=>{
+  const plan=row.record.planning;
+  const downtime=plan?.downtimeNone?0:workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
+  return {...row,downtime};
+ });
+ const recordedHistory=historyWithDowntime.filter(row=>row.downtime!==null);
+ const downtimeSubtotal=recordedHistory.reduce((sum,row)=>sum+(row.downtime??0),0);
+ const unknownDowntimeCount=historyWithDowntime.length-recordedHistory.length;
+ const subtotalLabel=historyPeriod==='week'?'주간 소계':historyPeriod==='month'?'월간 소계':historyPeriod==='year'?'연간 소계':historyPeriod==='all'?'전체 합계':'선택 기간 소계';
  const historyPageSize=10;
  const lastHistoryPage=Math.max(0,Math.ceil(historyRows.length/historyPageSize)-1);
  const currentHistoryPage=Math.min(historyPage,lastHistoryPage);
@@ -260,10 +269,14 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      <label>이력 검색<input type="search" placeholder="작업명·설비코드·담당자" value={historyQuery} onChange={e=>{setHistoryQuery(e.target.value);setHistoryPage(0);}}/></label>
     </div>
     <p role="status">검색 결과 {historyRows.length}건{historyRows.length>0&&` · ${firstHistoryIndex+1}~${Math.min(firstHistoryIndex+historyPageSize,historyRows.length)}건 표시`}</p>
+    <div className="ob-evidence" aria-label="설비 정지시간 소계" aria-live="polite">
+     <b>설비 정지시간 · {subtotalLabel}</b>{' '}
+     {recordedHistory.length?<strong className="ob-history-downtime">{num(downtimeSubtotal)}분</strong>:<span>확인된 정지시간 없음</span>}
+     <p className="footnote">확인 {recordedHistory.length}건 · 미확인 {unknownDowntimeCount}건{unknownDowntimeCount>0?' (합계에서 제외)':''}</p>
+    </div>
     {!historyRows.length&&<p>조회 조건에 맞는 완료 작업이 없습니다.</p>}
-    {historyRows.slice(firstHistoryIndex,firstHistoryIndex+historyPageSize).map(({record,date,hasActualDate})=>{
+    {historyWithDowntime.slice(firstHistoryIndex,firstHistoryIndex+historyPageSize).map(({record,date,hasActualDate,downtime})=>{
      const plan=record.planning;
-     const downtime=plan?.downtimeNone?0:workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
      return <div key={record.id} className="ob-history-item">
       {task(record,<><b>{hasActualDate?'완료':'등록일 기준'} · {date}</b>{downtime!==null&&downtime>0?<small className="ob-history-downtime">기록된 설비 정지 <strong>{num(downtime)}분</strong></small>:downtime===0?<small className="ob-history-downtime no-stop">설비 정지 없음 <strong>0분</strong></small>:<small className="ob-history-downtime unknown">실제 설비 정지시간 미확인</small>}<small>{plan?.approvalNote?.trim()?'검토·승인 근거 있음':'검토·승인 근거 미기입'}</small></>)}
       {isOwner&&<button type="button" className="text-btn" onClick={()=>onEvidenceEdit(record.id,'approvalNote')}>구두 보고·조치 근거 기록 ↗</button>}
