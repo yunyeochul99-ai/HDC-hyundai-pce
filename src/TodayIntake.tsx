@@ -72,7 +72,7 @@ export default function TodayIntake({requests,work,workflow,search,equipmentName
   <div className="today-intake-list">
    {visible.length?visible.map(r=><div className="today-intake-row" key={r.id}>
     <div>
-     <div className="today-intake-title"><b>{r.title}</b><span className={`today-intake-status ${r.status.endsWith('완료')?'complete':'pending'}`}>현재 {r.status}</span></div>
+     <div className="today-intake-title"><b>{r.title}</b><span className={`today-intake-status ${r.status==='접수'?'pending awaiting-intake':r.status.endsWith('완료')?'complete':'pending'}`}>현재 {r.status}</span></div>
      <small>{[received(r)?'접수 '+displayTime(r.at):'',completed(r)?r.endLabel+' '+displayTime(r.end!):'',r.label,r.assignee?'담당 '+r.assignee:''].filter(Boolean).join(' · ')}</small>
     </div>
     {r.detailId&&<button type="button" className="secondary" onClick={()=>onOpen(r.detailId!)}>기록 보기</button>}
