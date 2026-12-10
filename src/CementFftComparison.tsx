@@ -1,3 +1,4 @@
+import CementMeasurementSessions from './CementMeasurementSessions';
 import {useEffect,useState,type FormEvent} from 'react';
 import {supabase} from './backend';
 
@@ -223,6 +224,7 @@ export default function CementFftComparison({isOwner}:{isOwner:boolean}){
  const delta=latestCount==null||priorCount?.impacts_per_min==null?null:
   Math.round((latestCount-priorCount.impacts_per_min)*1000)/1000;
  return <section aria-labelledby="cement-fft-comparison">
+  <CementMeasurementSessions isOwner={isOwner}/>
   <div className="fft-impact-summary">
    <h4>큰 ‘딱딱’ 소리 · 분당 횟수</h4>
    {loadState==='ready'&&<p><strong className="fft-measurement-value">
