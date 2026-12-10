@@ -2,7 +2,7 @@ import {supabase,readableError} from './backend';
 
 export type SafetyCadence='일별'|'주별'|'월별';
 export type SafetyResult='미점검'|'양호'|'불량'|'해당없음';
-export type SafetyAction={at:string;person:string;description:string};
+export type SafetyAction={at:string;person:string;description:string;beforePhotoId?:string;afterPhotoId?:string};
 export function hasRecordedSafetyAction(action?:SafetyAction):boolean{
  return Boolean(action?.at&&action.person?.trim()&&action.description?.trim());
 }
