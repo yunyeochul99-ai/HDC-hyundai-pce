@@ -1,9 +1,14 @@
 import {supabase,readableError} from './backend';
 import type {InspectionRequest} from './inspection-hub';
-export type FlowEvent={id:number;entity_id:string;stage:'request'|'accept'|'accept_manual'|'inspection'|'plan'|'approve'|'start'|'complete'|'reopen';actor_id:string;actor_name:string;occurred_at:string;evidence:string;recovered:boolean;reported_receiver?:string|null};
-export const flowLabels:Record<FlowEvent['stage'],string>={request:'요청자',accept:'접수자',accept_manual:'현장 접수자',inspection:'점검 완료자',plan:'작업 요청·계획 등록 계정',approve:'승인자',start:'작업 시작 등록자',complete:'수리 완료자',reopen:'재진행 등록자'};
+export type FlowEvent={id:number;entity_id:string;stage:'request'|'request_manual'|'accept'|'accept_manual'|'inspection'|'plan'|'approve'|'start'|'complete'|'reopen';actor_id:string;actor_name:string;occurred_at:string;evidence:string;recovered:boolean;reported_receiver?:string|null;reported_requester?:string|null};
+export const flowLabels:Record<FlowEvent['stage'],string>={request:'요청자',request_manual:'현장 요청자 확인',accept:'접수자',accept_manual:'현장 접수자',inspection:'점검 완료자',plan:'작업 요청·계획 등록 계정',approve:'승인자',start:'작업 시작 등록자',complete:'수리 완료자',reopen:'재진행 등록자'};
 export async function saveReportedReceiver(id:string,name:string,previous:number|null){
  const {error}=await supabase.rpc('hdc_v2_save_reported_receiver',{p_record:id,p_name:name,p_previous:previous});
+ if(error)throw Error(readableError(error));
+ return loadWorkflow();
+}
+export async function saveReportedRequester(id:string,name:string,evidence:string,previous:number|null){
+ const {error}=await supabase.rpc('hdc_v2_save_reported_requester',{p_record:id,p_name:name,p_evidence:evidence,p_previous:previous});
  if(error)throw Error(readableError(error));
  return loadWorkflow();
 }
