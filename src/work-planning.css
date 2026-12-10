@@ -9,3 +9,13 @@
 .facility-review label.no-downtime-option input[type=checkbox],.work-planning-fields label.no-downtime-option input[type=checkbox]{
  flex:0 0 auto;width:17px;min-width:17px;height:17px;min-height:17px;margin:0;padding:0;accent-color:#c8102e
 }
+
+.facility-review label.work-window-field,
+.facility-review label.work-window-field select {
+ color: #a61924;
+ font-weight: 800;
+ font-size: 0.875rem;
+}
+.facility-review label.work-window-field select {
+ border-color: #b52530;
+}
