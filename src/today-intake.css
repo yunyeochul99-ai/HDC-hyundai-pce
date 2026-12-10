@@ -117,3 +117,20 @@
   0%, 100% { background: #ffd480; }
   50% { background: #fff4d6; }
 }
+
+.today-intake-row:has(.awaiting-intake) {
+  border-color: #b3620a;
+  background: #ffe4aa;
+  box-shadow: inset 3px 0 #b3620a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .today-intake-row:has(.awaiting-intake) {
+    animation: today-intake-awaiting-row 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes today-intake-awaiting-row {
+  0%, 100% { background: #ffe4aa; }
+  50% { background: #fff7e4; }
+}
