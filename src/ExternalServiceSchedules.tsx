@@ -72,7 +72,7 @@ export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boole
  return <section className="card" aria-label="외부 정비점검 일정">
   <h2>지게차·휠로더 외부 정비점검</h2>
   {loadError?<p role="alert">서버에서 외부 정비점검 일정을 불러오지 못했습니다.</p>:rows===null?<p role="status">점검 일정 조회 중…</p>:<>
-   <p role="status" className={overdue||upcoming?'error-msg':undefined}>
+   <p role="status" className={overdue||upcoming?'error-msg priority-pulse':undefined}>
     기한 경과 {overdue}건 · 30일 이내 {upcoming}건 · 기준 등록 필요 {items.filter(item=>!item.service).length}대
    </p>
    {onOpen?<button type="button" className="secondary" onClick={onOpen}>외부 정비점검 일정 보기 ↗</button>:<>
