@@ -142,7 +142,10 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b><small>다음 확인 · {workStep(record)}</small></>))}
    </details>}
    <div className="ob-history-shortcuts">
-    <button type="button" className="secondary" onClick={()=>openHistory('selected')}>완료된 생산 차질 대응 {responses.length}건</button>
+    <button type="button" className={'secondary ob-completed-responses'+(responses.length?' has-responses':'')} onClick={()=>openHistory('selected')}>
+     <span>완료된 생산 차질 대응</span>{' '}
+     <strong>{responses.length}건</strong>
+    </button>
     <button type="button" className="text-btn" onClick={()=>openHistory('all')}>이력 전체 보기 ↗</button>
    </div>
    <div className="ob-cards">
