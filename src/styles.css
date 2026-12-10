@@ -268,3 +268,18 @@ button.executive-row:disabled{cursor:default}
 .dashboard-disclosure>summary .number-pill{margin-left:6px}
 .dashboard-disclosure.card>summary{background:transparent;border:0;padding:0}
 @media print{.dashboard-disclosure::details-content{content-visibility:visible;display:block}.dashboard-disclosure>summary{break-after:avoid}}
+
+.priority-pulse {
+  color: #7e290f;
+  box-shadow: inset 0 0 0 1px #b96021;
+  background-color: #fff3df;
+  border-radius: 7px;
+}
+@keyframes maintenance-priority-pulse {
+  0%, 100% { background-color: #fff3df; }
+  50% { background-color: #ffdfac; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .priority-pulse { animation: maintenance-priority-pulse 2.4s ease-in-out infinite; }
+  .priority-pulse:hover, .priority-pulse:focus-within { animation-play-state: paused; }
+}
