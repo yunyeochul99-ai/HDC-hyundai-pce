@@ -2,7 +2,11 @@ import {supabase,readableError} from './backend';
 
 export type SafetyCadence='일별'|'주별'|'월별';
 export type SafetyResult='미점검'|'양호'|'불량'|'해당없음';
-export type SafetyItem={id:string;name:string;standard:string;result:SafetyResult;note:string;custom?:boolean;excludedResult?:SafetyResult};
+export type SafetyAction={at:string;person:string;description:string};
+export function hasRecordedSafetyAction(action?:SafetyAction):boolean{
+ return Boolean(action?.at&&action.person?.trim()&&action.description?.trim());
+}
+export type SafetyItem={id:string;name:string;standard:string;result:SafetyResult;note:string;custom?:boolean;excludedResult?:SafetyResult;action?:SafetyAction};
 export type SafetyInspection={id:string;cadence:SafetyCadence;inspection_date:string;area:string;inspector:string;shift:string;status:'작성중'|'완료';follow_up:string;items:SafetyItem[];version:number;created_by:string;updated_by:string;created_at:string;updated_at:string};
 
 const standards='사내 안전기준·제조사 지침을 확인하고, 위험한 시험·분해는 자격자 절차에 따릅니다.';
