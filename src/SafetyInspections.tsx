@@ -1,3 +1,6 @@
+import {Photo} from './AuthGate';
+import {appFetch} from './backend';
+import {preparePhoto} from './photo-compression';
 import DashboardDisclosure from './DashboardDisclosure';
 import {useEffect,useMemo,useState} from 'react';
 import {loadSafetyInspections,newSafetyInspection,saveSafetyInspection,hasRecordedSafetyAction,type SafetyAction,type SafetyCadence,type SafetyInspection,type SafetyItem,type SafetyResult} from './safety-inspections';
@@ -16,6 +19,20 @@ const fireSafetyItem = {
  standard: '소방시설법 시행령 제19조(내용연수 설정대상 소방용품) ① 법 제17조제1항 후단에 따라 내용연수를 설정해야 하는 소방용품은 분말형태의 소화약제를 사용하는 소화기로 한다. ② 제1항에 따른 소방용품의 내용연수는 10년으로 한다. 설치 장치의 적용 여부는 형식승인 분류를 확인한다. ' + fireSafetyLawUrl
 };
 
+const actionPhotoStages = [['beforePhotoId','조치 전 사진'],['afterPhotoId','조치 후 사진']] as const;
+type ActionPhotoStage = typeof actionPhotoStages[number][0];
+type PendingActionPhotos = Record<string, Partial<Record<ActionPhotoStage,File>>>;
+
+function PendingActionPhoto({file,label}:{file:File;label:string}){
+ const [url,setUrl]=useState('');
+ useEffect(()=>{
+  const preview=URL.createObjectURL(file);
+  setUrl(preview);
+  return ()=>URL.revokeObjectURL(preview);
+ },[file]);
+ return url?<img src={url} alt={label+' 미리보기'} style={{maxWidth:'100%',maxHeight:180,objectFit:'contain'}}/>:null;
+}
+
 type SafetyDraft = {record: SafetyInspection; saved: SafetyInspection | null};
 
 function readSafetyDraft(key: string): SafetyDraft | null {
@@ -30,6 +47,7 @@ function readSafetyDraft(key: string): SafetyDraft | null {
 }
 
 export default function SafetyInspections({userId,userName,isOwner,initialRecordId}:{userId:string;userName:string;isOwner:boolean;initialRecordId?:string}){
+ const [pendingPhotos,setPendingPhotos]=useState<PendingActionPhotos>({});
  const [rows,setRows]=useState<SafetyInspection[]>([]);
  const draftKey = 'hdc:safety-draft:' + userId;
  const [draft] = useState(() => readSafetyDraft(draftKey));
@@ -41,7 +59,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
  const [error,setError]=useState('');
  const [listError,setListError]=useState('');
  const [notice,setNotice]=useState(draft ? '이 탭에서 작성하던 내용을 복원했습니다. 내용을 확인한 뒤 저장하세요.' : '');
- const dirty=!!record&&(!saved||signature(record)!==signature(saved));
+ const dirty=!!record&&(!saved||signature(record)!==signature(saved)||Object.keys(pendingPhotos).length>0);
  const canEdit=!!record&&(isOwner||record.created_by===userId);
  const selectedItems=useMemo(()=>record?.items.filter(item=>item.excludedResult===undefined)??[],[record]);
  const defects=selectedItems.filter(i=>i.result==='불량');
@@ -75,16 +93,44 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
  }
  useEffect(()=>{void refresh(true);},[]);
  const visible=rows.filter(r=>r.cadence===period);
- function startNew(){if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 새 점검표를 작성할까요?'))return;const next=newSafetyInspection(period,userName);setRecord(next);setSaved(null);setMode('edit');setError('');setNotice('');}
- function openSaved(row:SafetyInspection){if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 다른 기록을 열까요?'))return;setRecord(row);setSaved(row);setPeriod(row.cadence);setMode(row.status==='작성중'&&(isOwner||row.created_by===userId)?'edit':'view');setError('');setNotice('');}
+ function startNew(){if(saving)return;if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 새 점검표를 작성할까요?'))return;setPendingPhotos({});const next=newSafetyInspection(period,userName);setRecord(next);setSaved(null);setMode('edit');setError('');setNotice('');}
+ function openSaved(row:SafetyInspection){if(saving)return;if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 다른 기록을 열까요?'))return;setPendingPhotos({});setRecord(row);setSaved(row);setPeriod(row.cadence);setMode(row.status==='작성중'&&(isOwner||row.created_by===userId)?'edit':'view');setError('');setNotice('');}
  function patch(p:Partial<SafetyInspection>){setRecord(current=>current?{...current,...p}:current);}
  function patchItem(itemId:string,p:Partial<SafetyItem>){setRecord(current=>current?{...current,items:current.items.map(item=>item.id===itemId?{...item,...p}:item)}:current);}
+ function setActionPhoto(itemId:string,stage:ActionPhotoStage,file?:File){
+  setPendingPhotos(current=>{
+   const files={...current[itemId]};
+   const next={...current};
+   if(file)files[stage]=file;
+   else delete files[stage];
+   if(Object.keys(files).length)next[itemId]=files;
+   else delete next[itemId];
+   return next;
+  });
+ }
  async function save(status:'작성중'|'완료'){
   if(!record||saving||loading)return;
   if(status==='완료'&&completionProblems.length){setError('점검 완료 전에 확인하세요: '+completionProblems.join(' · '));return;}
   setSaving(true);setError('');setNotice('');
   try {
-   const submitted = {...record, status};
+   const items=[...record.items];
+   for(const [index,item] of items.entries()){
+    for(const [stage,label] of actionPhotoStages){
+     const selected=pendingPhotos[item.id]?.[stage];
+     if(!selected)continue;
+     const photo=await preparePhoto(selected);
+     const body=new FormData();
+     body.append('file',photo);
+     const response=await appFetch('/api/photos',{method:'POST',body});
+     const data=await response.json();
+     if(!response.ok||typeof data.photo?.id!=='string')throw new Error(label+' 저장 실패. '+(data.error||'다시 시도하세요.'));
+     const action={...{at:'',person:'',description:''},...items[index].action,[stage]:data.photo.id};
+     items[index]={...items[index],action};
+     patchItem(item.id,{action});
+     setActionPhoto(item.id,stage);
+    }
+   }
+   const submitted = {...record, status, items};
    const result = await saveSafetyInspection(submitted, record.version);
    if (!result || result.id !== record.id || result.cadence !== record.cadence ||
        result.status !== status || !(result.version > record.version) || !Array.isArray(result.items)) {
@@ -112,7 +158,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
    items: [...current.items, {id:crypto.randomUUID(), ...definition, result:'미점검', note:'', custom:true}]
   } : current);
  }
- function removeItem(itemId:string){if(!record)return;setRecord({...record,items:record.items.filter(item=>item.id!==itemId)});}
+ function removeItem(itemId:string){if(!record||saving)return;for(const [stage] of actionPhotoStages)setActionPhoto(itemId,stage);setRecord({...record,items:record.items.filter(item=>item.id!==itemId)});}
  type NumberedItem = {item:SafetyItem;index:number;displayResult:SafetyResult};
  const savedResults=new Map(saved?.items.map(item=>[item.id,item.result]));
  const numberedItems: NumberedItem[]=(record?.items??[]).flatMap((item,index)=>
@@ -122,7 +168,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
  function renderSafetyAction(item:SafetyItem){
   const action=item.action??{at:'',person:'',description:''};
   const patchAction=(update:Partial<SafetyAction>)=>patchItem(item.id,{action:{...action,...update}});
-  return <div className="safety-item-note">
+  return <div className="safety-item-note" style={{display:'grid',alignItems:'start',minWidth:0}}>
    <b>안전조치 기록</b>
    {mode==='edit'?<>
     <div className="safety-fields">
@@ -136,6 +182,28 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
     {action.person&&<p>조치 담당자 · {action.person}</p>}
     {action.description&&<p>안전조치 내용 · {action.description}</p>}
    </>}
+   <div className="safety-fields" style={{marginBottom:0}}>
+    {actionPhotoStages.map(([stage,label])=>{
+     const pending=pendingPhotos[item.id]?.[stage];
+     const photoId=action[stage];
+     return <div key={stage}>
+      {mode==='edit'?<label>{label}
+       <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={e=>{
+        const file=e.currentTarget.files?.[0];
+        if(file)setActionPhoto(item.id,stage,file);
+        e.currentTarget.value='';
+       }}/>
+      </label>:<b>{label}</b>}
+      {pending?<><PendingActionPhoto file={pending} label={label}/><small>{pending.name}</small></>
+       :photoId?<Photo id={photoId} alt={label} style={{maxWidth:'100%',maxHeight:180,objectFit:'contain'}}/>
+       :mode==='view'&&<p>첨부 없음</p>}
+      {mode==='edit'&&(pending||photoId)&&<button type="button" className="text-btn" disabled={saving} onClick={()=>{
+       if(pending)setActionPhoto(item.id,stage);
+       else patchAction({[stage]:undefined});
+      }}>{label} {pending?'선택 취소':'첨부 해제'}</button>}
+     </div>;
+    })}
+   </div>
   </div>;
  }
  const renderItem=({item,index}:NumberedItem)=><article className={'safety-check-row '+(item.result==='불량'?'is-issue':'')} key={item.id}><div className="safety-check-heading"><span>{String(index+1).padStart(2,'0')}</span><div className="safety-item-definition">{mode==='edit'?<><label>점검 항목<input maxLength={160} value={item.name} onChange={e=>patchItem(item.id,{name:e.target.value})}/></label><label>확인 기준{item.standard.includes(fireSafetyLawUrl)?<textarea rows={4} maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>:<input maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>}</label></>:<><b>{item.name}</b><small>{item.standard}</small></>}</div></div><div className="safety-result-buttons" role="group" aria-label={item.name+' 결과'}>{resultLabels.map(result=><button type="button" key={result} disabled={mode==='view'} aria-pressed={item.result===result} className={(item.result===result?'chosen ':'')+(result==='불량'?'bad':'')} onClick={()=>patchItem(item.id,{result})}>{result}</button>)}</div>{mode==='edit'&&<div className="safety-item-note"><label>{item.result==='불량'?'불량 내용·임시조치 (필수)':'점검 메모'}<input maxLength={500} placeholder={item.result==='불량'?'확인한 위험과 임시조치를 기록하세요':'필요한 경우 메모'} value={item.note} onChange={e=>patchItem(item.id,{note:e.target.value})}/></label>{item.custom&&<button type="button" className="text-btn danger-text" onClick={()=>removeItem(item.id)}>추가 항목 삭제</button>}</div>}{mode==='view'&&item.note&&<p className="safety-saved-note">점검 메모: {item.note}</p>}{item.result==='불량'&&renderSafetyAction(item)}</article>;
@@ -176,7 +244,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
       <div className="safety-form-note"><b>사용 범위</b><span>현장 안전 확인용 기록표입니다. 법정 검사, 위험성평가, 자격자 점검 및 회사 승인 절차를 대체하지 않습니다. 각 항목은 현장 기준에 맞게 추가·수정해 사용하세요.</span></div>
       {error&&<div role="alert" className="error-msg safety-error">{error}</div>}
       {notice&&<p role="status">{notice}</p>}
-      <div className="safety-actions">{mode==='view'?<>{canEdit&&<button type="button" className="secondary" onClick={()=>setMode('edit')}>기록 수정</button>}<button type="button" className="secondary" disabled={!canPrint} title={dirty?'저장하지 않은 변경사항이 있습니다. 먼저 저장하세요.':''} onClick={()=>window.print()}>저장 기록 인쇄</button></>:<><button type="button" className="secondary" disabled={saving||loading} onClick={()=>void save('작성중')}>{saving?'저장 중…':'일부 작성 저장'}</button><button type="button" className="secondary" disabled={saving||!canPrint} onClick={()=>window.print()}>저장 기록 인쇄</button><button type="button" className="primary" disabled={saving||loading} onClick={()=>void save('완료')}>{saving?'저장 중…':saved?.status==='완료'?'완료 기록 수정 저장':'점검 완료 저장'}</button>{saved&&<button type="button" className="text-btn" disabled={saving} onClick={()=>{setRecord(saved);setMode('view');setError('');setNotice('');}}>변경 취소</button>}</>}</div>
+      <div className="safety-actions">{mode==='view'?<>{canEdit&&<button type="button" className="secondary" onClick={()=>setMode('edit')}>기록 수정</button>}<button type="button" className="secondary" disabled={!canPrint} title={dirty?'저장하지 않은 변경사항이 있습니다. 먼저 저장하세요.':''} onClick={()=>window.print()}>저장 기록 인쇄</button></>:<><button type="button" className="secondary" disabled={saving||loading} onClick={()=>void save('작성중')}>{saving?'저장 중…':'일부 작성 저장'}</button><button type="button" className="secondary" disabled={saving||!canPrint} onClick={()=>window.print()}>저장 기록 인쇄</button><button type="button" className="primary" disabled={saving||loading} onClick={()=>void save('완료')}>{saving?'저장 중…':saved?.status==='완료'?'완료 기록 수정 저장':'점검 완료 저장'}</button>{saved&&<button type="button" className="text-btn" disabled={saving} onClick={()=>{setPendingPhotos({});setRecord(saved);setMode('view');setError('');setNotice('');}}>변경 취소</button>}</>}</div>
       {dirty&&<p className="safety-unsaved">변경사항이 저장되지 않았습니다. 다른 화면으로 이동하기 전에 서버에 저장하세요.</p>}
      </>}
     </div>
