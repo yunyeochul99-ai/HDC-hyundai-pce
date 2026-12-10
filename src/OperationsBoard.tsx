@@ -142,7 +142,15 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  </button>;
  const limit=3;
  const list=<T,>(values:T[])=>expanded?values:values.slice(0,limit);
- const visibleUnlinked=expanded?board.unlinked:board.unlinked.slice(0,Math.max(0,limit-board.earlyWarnings.length));
+ const linkedCementWarning=(marker:string)=>board.earlyWarnings.find(({record})=>
+  record.equipmentId==='USR-CEMENT-ELEVATOR'&&record.note.split(/\r?\n/).includes(marker));
+ const transferWarning=linkedCementWarning('[PDM:cement-transfer-priority]');
+ const fftWarning=linkedCementWarning('[PDM:cement-elevator-fft]');
+ const relatedFftWarning=transferWarning?.record.dueDate&&transferWarning.record.dueDate===fftWarning?.record.dueDate
+  ?fftWarning:undefined;
+ const earlyWarnings=board.earlyWarnings.filter(warning=>warning!==relatedFftWarning);
+ const earlyWarningCount=earlyWarnings.length+board.unlinked.length;
+ const visibleUnlinked=expanded?board.unlinked:board.unlinked.slice(0,Math.max(0,limit-earlyWarnings.length));
  const selectView=(next:typeof view)=>{setView(next);setExpanded(false);};
  return <div className="operations-board">
   <section className="card ob-executive" aria-label="대표 보고 요약">
@@ -311,7 +319,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <div className="filter-tabs" role="group" aria-label="조회 기간">{(Object.keys(ranges) as Horizon[]).map(r=><button key={r} type="button" aria-pressed={!reportPeriod&&r===range} className={!reportPeriod&&r===range?'selected':''} onClick={()=>{setReportPeriod(null);setRange(r);setExpanded(false);if(r==='nextYear')setView('statutory');}}>{ranges[r]}</button>)}</div>
     <button className="secondary" onClick={()=>onGo('orders')}>작업계획·승인 보기</button></div>
    <div className="filter-tabs" role="group" aria-label="점검 구분">
-    <button className="ob-focus-tab" aria-pressed={view==='focus'} onClick={()=>selectView('focus')}>생산 차질 조기경보 <span>{board.earlyWarnings.length+board.unlinked.length}건</span></button>
+    <button className="ob-focus-tab" aria-pressed={view==='focus'} onClick={()=>selectView('focus')}>생산 차질 조기경보 <span>{earlyWarningCount}건</span></button>
     <button ref={emergencyTab} className={'ob-emergency-tab '+(view==='emergency'?'selected':'')} aria-pressed={view==='emergency'} onClick={()=>selectView('emergency')}>긴급 수리 · 생산 병목 <span>{emergency.length}건</span></button>
     <button className={view==='periodic'?'selected':''} aria-pressed={view==='periodic'} onClick={()=>selectView('periodic')}>정기점검 <span>{preventive.length}건</span></button>
     <button className={view==='statutory'?'selected':''} aria-pressed={view==='statutory'} onClick={()=>selectView('statutory')}>법정검사 <span>{legal.length}건</span></button>
@@ -323,11 +331,23 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <button className="text-btn" onClick={()=>onGo('issues')}>병목 상황 기록·수리 접수 ↗</button>
    </>}
    {view==='focus'&&<>
-    {list(board.earlyWarnings).map(({record,reasons})=>task(record,<>{workStep(record)}
-     <small>예상 생산 영향 · {record.planning?.productionImpact?'영향 기록 있음':'현장 확인 필요'}</small>
-     <small>{reasons.join(' · ')}</small></>))}
+    {list(earlyWarnings).map(warning=>{
+     const {record,reasons}=warning;
+     const related=warning===transferWarning?relatedFftWarning:undefined;
+     if(!related)return task(record,<>{workStep(record)}
+      <small>예상 생산 영향 · {record.planning?.productionImpact?'영향 기록 있음':'현장 확인 필요'}</small>
+      <small>{reasons.join(' · ')}</small></>);
+     const mergedReasons=[...new Set([...reasons,...related.reasons])];
+     const assignees=[...new Set([record.assignee,related.record.assignee].filter(Boolean))].join(' · ');
+     return <article className="ob-history-item" key={record.id}>
+      {task({...record,title:'시멘트 엘리베이터 · 이상음·반복 충격음 통합 점검',assignee:assignees},<>{workStep(record)}
+       <small>예상 생산 영향 · {record.planning?.productionImpact||related.record.planning?.productionImpact?'영향 기록 있음':'현장 확인 필요'}</small>
+       <small>{mergedReasons.join(' · ')}</small></>)}
+      <button type="button" className="text-btn" onClick={()=>onRecord(related.record.id)}>반복 충격음 FFT 점검 기록 열기 ↗</button>
+     </article>;
+    })}
     {visibleUnlinked.length>0&&<><h3>불량 점검 · 후속 조치 연결 확인</h3>{visibleUnlinked.map(r=>task(r,'조치 작업 연결 확인'))}</>}
-    {!board.earlyWarnings.length&&!board.unlinked.length&&<p className="ob-empty">등록된 생산 차질 조기경보가 없습니다.</p>}
+    {!earlyWarningCount&&<p className="ob-empty">등록된 생산 차질 조기경보가 없습니다.</p>}
     <button className="text-btn" onClick={()=>onGo('issues')}>주요 이슈 확인·접수 연결 ↗</button></>}
    {(view==='periodic'||view==='statutory')&&<><p className="ob-period">{reportPeriod?board.start+' ~ '+board.end:ranges[range]} 일정{reportPeriod||range!=='nextYear'?' 및 이전 미해소 기한':''}</p>
     {[view==='statutory'?'법정 검사':'예방정비'].map(source=>{const rows=view==='statutory'?legal:preventive;return <section key={source}><h3>{source} · {rows.length}건</h3>
@@ -340,7 +360,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     {list(board.recheck).map(r=>task(r,<>{r.planning!.actualEndAt.slice(0,10)} 완료<small>{!r.planning!.safetyChecked||!r.planning!.functionChecked||!r.planning!.qualityChecked||!r.planning!.productionHandedOver?'복구 확인 근거 보완':'동일 부품 반복 이력 확인'}</small></>))}
     {!board.recheck.length&&<p className="ob-empty">현재 완료 자료에서 재확인 후보가 확인되지 않았습니다.</p>}
     <p className="ob-period">기간 내 종료 확인 {board.inPeriod.length}건 · 종료일 미확인(전체) {board.undated.length}건</p><button className="text-btn" onClick={()=>onGo('completion')}>완료·복구 확인 기록 ↗</button></>}
-   {(view==='focus'?(board.earlyWarnings.length+board.unlinked.length>limit):view==='statutory'?legal.length>limit:view==='periodic'?(preventive.length>limit||board.dueOrders.length>limit):view==='emergency'?emergency.length>limit:board.recheck.length>limit)&&<button type="button" className="secondary" onClick={()=>setExpanded(!expanded)}>{expanded?'접기':'전체 보기'}</button>}
+   {(view==='focus'?(earlyWarningCount>limit):view==='statutory'?legal.length>limit:view==='periodic'?(preventive.length>limit||board.dueOrders.length>limit):view==='emergency'?emergency.length>limit:board.recheck.length>limit)&&<button type="button" className="secondary" onClick={()=>setExpanded(!expanded)}>{expanded?'접기':'전체 보기'}</button>}
    <details className="ob-disclosure"><summary>점검 분류 기준</summary><p>생산 차질 조기경보에는 상태기반 점검, 체크리스트 불량, 동일 설비·부품의 최근 90일 내 확인 고장이 2건 이상인 후속 작업을 표시합니다. 접수된 긴급 고장수리는 긴급 수리 · 생산 병목에서 확인합니다.</p><p>정기점검은 법정 검사일과 예방정비 주기를 구분합니다. 정비 후 확인은 복구 근거가 빠졌거나 확인 고장이 반복된 완료 기록만 보여줍니다.</p></details>
   </section>
   <details className="card ob-flow ob-disclosure"><summary>설비보전 업무 순서</summary><ol>
