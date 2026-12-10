@@ -265,7 +265,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      const plan=record.planning;
      const downtime=plan?.downtimeNone?0:workIntervalMinutes(plan?.downtimeStartAt||'',plan?.downtimeEndAt||'');
      return <div key={record.id} className="ob-history-item">
-      {task(record,<><b>{hasActualDate?'완료':'등록일 기준'} · {date}</b><small>{downtime!==null&&downtime>0?`기록된 설비 정지 ${num(downtime)}분`:'실제 설비 정지시간 미확인'}</small><small>{plan?.approvalNote?.trim()?'검토·승인 근거 있음':'검토·승인 근거 미기입'}</small></>)}
+      {task(record,<><b>{hasActualDate?'완료':'등록일 기준'} · {date}</b>{downtime!==null&&downtime>0?<small className="ob-history-downtime">기록된 설비 정지 <strong>{num(downtime)}분</strong></small>:downtime===0?<small className="ob-history-downtime no-stop">설비 정지 없음 <strong>0분</strong></small>:<small className="ob-history-downtime unknown">실제 설비 정지시간 미확인</small>}<small>{plan?.approvalNote?.trim()?'검토·승인 근거 있음':'검토·승인 근거 미기입'}</small></>)}
       {isOwner&&<button type="button" className="text-btn" onClick={()=>onEvidenceEdit(record.id,'approvalNote')}>구두 보고·조치 근거 기록 ↗</button>}
      </div>;
     })}
