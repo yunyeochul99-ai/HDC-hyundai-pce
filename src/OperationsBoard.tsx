@@ -1,8 +1,9 @@
 import {HistoricalLossCard} from './PreventiveData';
 import {CostEvidence} from './CostEvidence';
-import {useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {buildOperations,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
+import {loadSafetyInspections,type SafetyInspection} from './safety-inspections';
 import './operations-board.css';
 const num=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 const timeChange=(n:number)=>n>0?num(n)+'분 단축':n<0?num(-n)+'분 증가':'변화 없음';
@@ -29,11 +30,19 @@ function ProductionDelayEstimate({titleOptions}:{titleOptions:{id:string;title:s
  </details>;
 }
 
-export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterProductionEffects,afterActions,onIntake,onEvidenceEdit}:{
+export default function OperationsBoard({records,plans,today,onRecord,onPlan,onGo,costCase,isOwner,afterProductionEffects,afterActions,onIntake,onEvidenceEdit,onSafetyRecord}:{
+ onSafetyRecord:(id:string)=>void;
  records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string)=>void;onPlan:(id:string)=>void;
  onGo:(tab:string)=>void;onIntake:(view:'오늘 예방점검'|'이상 접수')=>void;costCase:ReactNode;isOwner:boolean;afterProductionEffects?:ReactNode;afterActions?:ReactNode;
  onEvidenceEdit:(id:string,field:'actualCost'|'downtimeStartAt'|'downtimeEndAt'|'approvalNote')=>void;
 }){
+ const [safetyRows,setSafetyRows]=useState<SafetyInspection[]|null>(null);
+ const [safetyError,setSafetyError]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  loadSafetyInspections().then(rows=>{if(active)setSafetyRows(rows);},()=>{if(active)setSafetyError(true);});
+  return ()=>{active=false;};
+ },[]);
  const [range,setRange]=useState<Horizon>('month');
  const [view,setView]=useState<'focus'|'periodic'|'statutory'|'recheck'|'emergency'>('focus');
  const [expanded,setExpanded]=useState(false);
@@ -48,9 +57,14 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const [reportPeriod,setReportPeriod]=useState<{year:string;month:string}|null>(null);
  const reportYear=reportPeriod?.year??dateRange(today,range)[0].slice(0,4);
  const reportMonth=reportPeriod?.month??(range==='year'||range==='nextYear'?'':today.slice(5,7));
- const reportYears=[...new Set([today.slice(0,4),dateRange(today,'nextYear')[0].slice(0,4),dateRange(today,range)[0].slice(0,4),...records.flatMap(record=>[record.date,record.planning?.actualEndAt||'']).map(date=>date.slice(0,4)).filter(year=>/^20[0-9]{2}$/.test(year))])].sort().reverse();
+ const reportYears=[...new Set([today.slice(0,4),dateRange(today,'nextYear')[0].slice(0,4),dateRange(today,range)[0].slice(0,4),...(safetyRows??[]).map(row=>row.inspection_date.slice(0,4)),...records.flatMap(record=>[record.date,record.planning?.actualEndAt||'']).map(date=>date.slice(0,4)).filter(year=>/^20[0-9]{2}$/.test(year))])].sort().reverse();
  const selectedPeriod=reportPeriod?dateRange(reportYear+'-'+(reportMonth||'01')+'-01',reportMonth?'month':'year'):undefined;
  const board=buildOperations(records,plans,today,reportPeriod?(reportMonth?'month':'year'):range,selectedPeriod);
+ const safetyFindings=(safetyRows??[])
+  .filter(row=>row.inspection_date>=board.start&&row.inspection_date<=board.end)
+  .flatMap(row=>row.items.filter(item=>item.result==='불량'&&item.excludedResult===undefined)
+   .map(item=>({key:row.id+':'+item.id,id:row.id,date:row.inspection_date,area:row.area||'구역 미기재',name:item.name})));
+ const latestSafetyFinding=safetyFindings[0];
  const emergency=board.emergencyRepairs;
  const now=Date.now();
  const stopped=records.filter(record=>{
@@ -204,6 +218,23 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    </details>
    </section>
    </div>
+   <section className="ob-evidence" aria-label="안전점검 후속 조치">
+    <h3>안전점검 · 후속 조치</h3>
+    {safetyError?<p role="status">안전점검 기록을 불러오지 못했습니다.</p>:safetyRows===null?<p role="status">안전점검 기록 확인 중…</p>:latestSafetyFinding?<>
+     <button type="button" className="secondary" onClick={()=>onSafetyRecord(latestSafetyFinding.id)}>
+      불량 발견 <strong>{safetyFindings.length}건</strong> · 조치 확인 필요
+     </button>
+     <button type="button" className="text-btn" onClick={()=>onSafetyRecord(latestSafetyFinding.id)}>
+      {latestSafetyFinding.area} · {latestSafetyFinding.name} ↗
+     </button>
+     {safetyFindings.length>1&&<details className="ob-disclosure">
+      <summary>선택 기간의 불량 항목 · {safetyFindings.length}건</summary>
+      <ul>{safetyFindings.map(item=><li key={item.key}>
+       <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} ↗</button>
+      </li>)}</ul>
+     </details>}
+    </>:<p>선택 기간에 불량으로 기록된 안전점검 항목이 없습니다.</p>}
+   </section>
    <details className="ob-disclosure ob-production-history" ref={historyPanel}>
     <summary>생산 차질 대응 이력</summary>
     <div className="pm-controls ob-history-filters">
