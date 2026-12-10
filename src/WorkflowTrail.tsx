@@ -1,31 +1,36 @@
 import {useState} from 'react';
-import {flowLabels,saveReportedReceiver,type FlowEvent} from './workflow';
+import {flowLabels,saveReportedReceiver,saveReportedRequester,type FlowEvent} from './workflow';
 import {workflowRequester} from './workflow-requester';
 import './workflow.css';
 const stamp=(s:string)=>new Date(s).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
 type ReceiverEditor={recordId:string;onSaved:(events:FlowEvent[])=>void};
 
 export default function WorkflowTrail({events,ids,receiverEditor}:{events:FlowEvent[];ids:Set<string>;receiverEditor?:ReceiverEditor}){
- const [editing,setEditing]=useState(false);
+ const [editing,setEditing]=useState<'request'|'accept'|null>(null);
+ const [basis,setBasis]=useState('');
+ const [previousRequester,setPreviousRequester]=useState<number|null>(null);
  const [name,setName]=useState('');
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const history=events.filter(e=>ids.has(e.entity_id));
  const recordId=receiverEditor?.recordId??ids.values().next().value;
  const reported=history.filter(e=>e.entity_id===recordId&&e.stage==='accept_manual').at(-1);
+ const requester=history.filter(e=>e.entity_id===recordId&&e.stage==='request_manual').reduce<FlowEvent|undefined>((latest,event)=>!latest||event.id>latest.id?event:latest,undefined);
  const last=(stages:string[])=>stages.includes('request')?workflowRequester(history):history.filter(e=>stages.includes(e.stage)).at(-1);
  const stages=[['요청자',['request']],['접수자',['accept']],['승인자',['approve']],['완료자',['complete','inspection']]] as const;
 
- async function saveReceiver(){
-  if(!receiverEditor||busy||!name.trim())return;
+ async function savePerson(){
+  if(!receiverEditor||busy||!editing||!name.trim()||(editing==='request'&&!basis.trim()))return;
   setBusy(true);
   setError('');
   try{
-   const refreshed=await saveReportedReceiver(receiverEditor.recordId,name.trim(),reported?.id??null);
+   const refreshed=editing==='request'
+    ?await saveReportedRequester(receiverEditor.recordId,name.trim(),basis.trim(),previousRequester)
+    :await saveReportedReceiver(receiverEditor.recordId,name.trim(),reported?.id??null);
    receiverEditor.onSaved(refreshed);
-   setEditing(false);
+   setEditing(null);
   }catch(e){
-   setError(e instanceof Error?e.message:'접수자 저장 결과를 확인하세요.');
+   setError(e instanceof Error?e.message:'저장 결과를 확인하세요.');
   }finally{setBusy(false);}
  }
 
@@ -33,31 +38,35 @@ export default function WorkflowTrail({events,ids,receiverEditor}:{events:FlowEv
   <h3>요청 → 접수 → 승인 → 완료</h3>
   <div className="workflow-steps">{stages.map(([label,keys])=>{
    const event=last([...keys]);
-   const manual=label==='접수자'?reported:undefined;
+   const manual=label==='접수자'?reported:label==='요청자'?requester:undefined;
    return <div key={label} className={'workflow-step '+(label==='요청자'?'request':label==='승인자'?'approval':'facility')}>
     <small>{event&&label==='완료자'?flowLabels[event.stage]:label}</small>
-    <b>{manual?.reported_receiver||event?.actor_name||'처리 이력 없음'}</b>
+    <b>{manual?.reported_requester||manual?.reported_receiver||event?.actor_name||'처리 이력 없음'}</b>
     <small>{manual?'공장장 입력 · '+stamp(manual.occurred_at):event?stamp(event.occurred_at):'미처리 또는 기존 이력 미수집'}</small>
     {!manual&&event?.recovered&&<small>기존 저장 정보로 확인</small>}
+    {label==='요청자'&&receiverEditor&&!editing&&<button type="button" className="secondary" onClick={()=>{
+     setName(requester?.reported_requester||event?.actor_name||'');setBasis('');setPreviousRequester(requester?.id??null);setError('');setEditing('request');
+    }}>{manual||event?'요청자 수정':'요청자 입력'}</button>}
     {label==='접수자'&&receiverEditor&&!editing&&<button type="button" className="secondary" onClick={()=>{
-     setName(manual?.reported_receiver||event?.actor_name||'');setError('');setEditing(true);
+     setName(manual?.reported_receiver||event?.actor_name||'');setError('');setEditing('accept');
     }}>{manual||event?'접수자 수정':'접수자 입력'}</button>}
    </div>;
   })}</div>
   {editing&&receiverEditor&&<div>
-   <label>현장 접수자<input value={name} maxLength={100} disabled={busy} onChange={event=>setName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();void saveReceiver();}}}/></label>
-   <button type="button" className="primary" disabled={busy||!name.trim()} onClick={()=>void saveReceiver()}>접수자 저장</button>
-   <button type="button" className="secondary" disabled={busy} onClick={()=>setEditing(false)}>취소</button>
+   <label>{editing==='request'?'실제 요청자':'현장 접수자'}<input value={name} maxLength={100} disabled={busy} onChange={event=>setName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();void savePerson();}}}/></label>
+   {editing==='request'&&<label>확인 근거<textarea required value={basis} maxLength={500} disabled={busy} onChange={event=>setBasis(event.target.value)} placeholder="예: 작업일지 또는 현장 확인 내용"/></label>}
+   <button type="button" className="primary" disabled={busy||!name.trim()||(editing==='request'&&!basis.trim())} onClick={()=>void savePerson()}>{editing==='request'?'요청자 저장':'접수자 저장'}</button>
+   <button type="button" className="secondary" disabled={busy} onClick={()=>setEditing(null)}>취소</button>
    {error&&<p role="alert">{error}</p>}
   </div>}
   <details><summary>상세 처리 이력 {history.length}건</summary><ol>{history.map(e=><li key={e.id}>
-   <b>{flowLabels[e.stage]} · {e.reported_receiver||e.actor_name}</b>
-   <span>{stamp(e.occurred_at)} · {e.evidence}{e.reported_receiver?' · 입력자 '+e.actor_name:''}</span>
-  </li>)}</ol><p>수동 입력한 현장 접수자와 시스템에 기록한 계정은 상세 이력에서 확인할 수 있습니다. 점검 완료와 수리 완료는 별도 단계입니다.</p></details>
+   <b>{flowLabels[e.stage]} · {e.reported_requester||e.reported_receiver||e.actor_name}</b>
+   <span>{stamp(e.occurred_at)} · {e.evidence}{e.reported_requester||e.reported_receiver?' · 입력·수정 계정 '+e.actor_name:''}</span>
+  </li>)}</ol><p>수동 입력한 현장 요청자·접수자와 입력·수정 계정은 상세 이력에서 확인할 수 있습니다. 점검 완료와 수리 완료는 별도 단계입니다.</p></details>
  </section>;
 }
 export function WorkflowKpi({events,start,end,activeIds}:{events:FlowEvent[];start:string;end:string;activeIds:Set<string>}){
- const selected=events.filter(e=>e.stage!=='accept_manual'&&activeIds.has(e.entity_id)&&(()=>{const d=new Date(e.occurred_at).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});return d>=start&&d<=end;})());
+ const selected=events.filter(e=>e.stage!=='accept_manual'&&e.stage!=='request_manual'&&activeIds.has(e.entity_id)&&(()=>{const d=new Date(e.occurred_at).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});return d>=start&&d<=end;})());
  const people=[...new Set(selected.map(e=>e.actor_id))];
  const count=(id:string,stage:string)=>new Set(selected.filter(e=>e.actor_id===id&&e.stage===stage).map(e=>e.entity_id)).size;
  const response=(id:string)=>{const accepted=selected.filter(e=>e.actor_id===id&&e.stage==='accept');const values=accepted.map(e=>{const request=events.find(r=>r.entity_id===e.entity_id&&r.stage==='request');return request?Math.max(0,(Date.parse(e.occurred_at)-Date.parse(request.occurred_at))/60000):null;}).filter((n):n is number=>n!==null);return values.length?`${Math.round(values.reduce((a,b)=>a+b,0)/values.length)}분 (${values.length}건)`:'집계 자료 없음';};
