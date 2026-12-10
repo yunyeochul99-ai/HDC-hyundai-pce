@@ -117,3 +117,17 @@
 @container (min-width:1040px){
  .ob-executive-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+.ob-priority-safety > details:first-of-type li > .text-btn {
+ color:#a51d24;
+ font-weight:700;
+}
+@media (prefers-reduced-motion: no-preference){
+ .ob-priority-safety > details:first-of-type li > .text-btn:not(:hover):not(:focus-visible){
+  animation:ob-safety-pending-text 2.4s ease-in-out infinite;
+ }
+}
+@keyframes ob-safety-pending-text{
+ 0%,100%{color:#a51d24}
+ 50%{color:#d44534}
+}
