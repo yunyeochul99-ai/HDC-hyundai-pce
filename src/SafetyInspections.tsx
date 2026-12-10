@@ -186,7 +186,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
     {actionPhotoStages.map(([stage,label])=>{
      const pending=pendingPhotos[item.id]?.[stage];
      const photoId=action[stage];
-     return <div key={stage}>
+     return <div key={stage} style={{display:'grid',alignContent:'start',justifyItems:'start',gap:6,minWidth:0}}>
       {mode==='edit'?<label>{label}
        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={e=>{
         const file=e.currentTarget.files?.[0];
