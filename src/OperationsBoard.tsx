@@ -3,7 +3,7 @@ import {CostEvidence} from './CostEvidence';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {buildOperations,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
-import {loadSafetyInspections,type SafetyInspection} from './safety-inspections';
+import {hasRecordedSafetyAction,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
 import './operations-board.css';
 const num=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 const timeChange=(n:number)=>n>0?num(n)+'분 단축':n<0?num(-n)+'분 증가':'변화 없음';
@@ -64,8 +64,9 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const safetyFindings=(safetyRows??[])
   .filter(row=>row.inspection_date>=board.start&&row.inspection_date<=board.end)
   .flatMap(row=>row.items.filter(item=>item.result==='불량'&&item.excludedResult===undefined)
-   .map(item=>({key:row.id+':'+item.id,id:row.id,date:row.inspection_date,area:row.area||'구역 미기재',name:item.name})));
- const latestSafetyFinding=safetyFindings[0];
+   .map(item=>({key:row.id+':'+item.id,id:row.id,date:row.inspection_date,area:row.area||'구역 미기재',name:item.name,actionRecorded:hasRecordedSafetyAction(item.action)})));
+ const pendingSafetyCount=safetyFindings.filter(item=>!item.actionRecorded).length;
+ const latestSafetyFinding=safetyFindings.find(item=>!item.actionRecorded)??safetyFindings[0];
  const emergency=board.emergencyRepairs;
  const now=Date.now();
  const stopped=records.filter(record=>{
@@ -224,7 +225,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <h3>안전점검 · 후속 조치</h3>
     {safetyError?<p role="status">안전점검 기록을 불러오지 못했습니다.</p>:safetyRows===null?<p role="status">안전점검 기록 확인 중…</p>:latestSafetyFinding?<>
      <button type="button" className="secondary" onClick={()=>onSafetyRecord(latestSafetyFinding.id)}>
-      불량 발견 <strong>{safetyFindings.length}건</strong> · 조치 확인 필요
+      불량 발견 <strong>{safetyFindings.length}건</strong> · 조치 확인 필요 {pendingSafetyCount}건 · 조치 기록 {safetyFindings.length-pendingSafetyCount}건
      </button>
      <button type="button" className="text-btn" onClick={()=>onSafetyRecord(latestSafetyFinding.id)}>
       {latestSafetyFinding.area} · {latestSafetyFinding.name} ↗
@@ -232,7 +233,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
      {safetyFindings.length>1&&<details className="ob-disclosure">
       <summary>선택 기간의 불량 항목 · {safetyFindings.length}건</summary>
       <ul>{safetyFindings.map(item=><li key={item.key}>
-       <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} ↗</button>
+       <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} · {item.actionRecorded?'조치 기록 있음':'조치 확인 필요'} ↗</button>
       </li>)}</ul>
      </details>}
     </>:<p>선택 기간에 불량으로 기록된 안전점검 항목이 없습니다.</p>}
