@@ -66,7 +66,7 @@
 .safety-error{margin-top:12px}
 .danger-text{color:#a1412d!important}
 .safety-print-area{display:none}
-@media(max-width:900px){.safety-workspace{grid-template-columns:1fr}.safety-record-list{order:2}.safety-form{order:1}}
+@media(max-width:900px){.safety-workspace{grid-template-columns:1fr}}
 @media(max-width:620px){.safety-intro{align-items:flex-start;flex-direction:column;padding:16px}.safety-intro h2{font-size:15px}.safety-cadence-tabs button{flex:1;justify-content:center;min-height:39px;padding:8px 9px;font-size:10px}.safety-workspace{gap:11px}.safety-record-list,.safety-form{padding:14px}.safety-fields{gap:10px}.safety-check-row{grid-template-columns:1fr}.safety-result-buttons{justify-content:flex-start;flex-wrap:wrap}.safety-item-note{margin-left:0}.safety-check-heading small{font-size:9px}.safety-actions{justify-content:stretch}.safety-actions button{flex:1;min-width:110px}.safety-form-heading h2{font-size:16px}}
 @page{size:A4 portrait;margin:12mm}
 @media print{
