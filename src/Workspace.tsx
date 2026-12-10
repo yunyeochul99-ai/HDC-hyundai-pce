@@ -95,7 +95,7 @@ const nav=[['overview','통합 대시보드','grid'],['procedure','설비보전 
 type NavSection={id:string;label:string;items:string[]};
 type NavGroup={id:string;label:string;mobile:string;icon:string;items:string[];sections?:NavSection[]};
 const navGroups:NavGroup[]=[
- {id:'work',label:'발견·접수·실행',mobile:'작업',icon:'check',items:['issues','inspection','safety','orders','completion']},
+ {id:'work',label:'발견·접수·실행',mobile:'작업',icon:'check',items:['safety','issues','inspection','orders','completion']},
  {id:'preventive',label:'예방·진단·재발방지',mobile:'진단',icon:'tool',items:['statutory','tbm','cbm','dm','ir','fft','pdm','pbm','cm','mp','ebm','training'],sections:[
   {id:'planned',label:'계획보전 · TBM / CBM / DM / IR',items:['statutory','tbm','cbm','dm','ir','fft','pdm']},
   {id:'pbm',label:'계획사후보전 · PBM',items:['pbm']},
