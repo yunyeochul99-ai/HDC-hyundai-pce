@@ -19,7 +19,7 @@ const fireSafetyItem = {
  standard: '소방시설법 시행령 제19조(내용연수 설정대상 소방용품) ① 법 제17조제1항 후단에 따라 내용연수를 설정해야 하는 소방용품은 분말형태의 소화약제를 사용하는 소화기로 한다. ② 제1항에 따른 소방용품의 내용연수는 10년으로 한다. 설치 장치의 적용 여부는 형식승인 분류를 확인한다. ' + fireSafetyLawUrl
 };
 
-const actionPhotoStages = [['beforePhotoId','조치 전 사진'],['afterPhotoId','조치 후 사진'],['referencePhotoId','참고 사진']] as const;
+const actionPhotoStages = [['beforePhotoId','조치 전 사진 1'],['secondBeforePhotoId','조치 전 사진 2'],['afterPhotoId','조치 후 사진'],['referencePhotoId','참고 사진']] as const;
 type ActionPhotoStage = typeof actionPhotoStages[number][0];
 type PendingActionPhotos = Record<string, Partial<Record<ActionPhotoStage,File>>>;
 
