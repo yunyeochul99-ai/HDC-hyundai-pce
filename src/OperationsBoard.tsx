@@ -244,16 +244,16 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     <h3>안전점검 · 후속 조치</h3>
     {safetyError?<p role="status">안전점검 기록을 불러오지 못했습니다.</p>:safetyRows===null?<p role="status">안전점검 기록 확인 중…</p>:<>
      <details className="ob-disclosure" open>
-      <summary>조치 확인 필요 · 전체 기간 <strong>{pendingSafetyFindings.length}건</strong></summary>
-      {pendingSafetyFindings.length?<ul>{pendingSafetyFindings.map(item=><li key={item.key}>
-       <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} ↗</button>
-      </li>)}</ul>:<p>조치 확인이 필요한 안전점검 항목이 없습니다.</p>}
-     </details>
-     <details className="ob-disclosure">
       <summary>선택 기간의 불량 발견 {periodSafetyFindings.length}건 · 조치 기록 {recordedSafetyCount}건</summary>
       {periodSafetyFindings.length?<ul>{periodSafetyFindings.map(item=><li key={item.key}>
        <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} · {item.actionRecorded?'조치 기록 있음':'조치 확인 필요'} ↗</button>
       </li>)}</ul>:<p>선택 기간에 불량으로 기록된 안전점검 항목이 없습니다.</p>}
+     </details>
+     <details className="ob-disclosure" open>
+      <summary>조치 확인 필요 · 전체 기간 <strong>{pendingSafetyFindings.length}건</strong></summary>
+      {pendingSafetyFindings.length?<ul>{pendingSafetyFindings.map(item=><li key={item.key}>
+       <button type="button" className="text-btn" onClick={()=>onSafetyRecord(item.id)}>{item.date} · {item.area} · {item.name} ↗</button>
+      </li>)}</ul>:<p>조치 확인이 필요한 안전점검 항목이 없습니다.</p>}
      </details>
     </>}
    </section>
