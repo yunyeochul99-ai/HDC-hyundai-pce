@@ -106,3 +106,14 @@
 .ob-history-shortcuts .ob-completed-responses.has-responses{background:#e7f5ee;border:2px solid #217455;color:#104633;font-weight:700}
 .ob-history-shortcuts .ob-completed-responses.has-responses:hover{background:#d1ebdd}
 .ob-history-shortcuts .ob-completed-responses:focus-visible{outline:2px solid #104633;outline-offset:2px}
+
+.ob-priority-safety{border-top-color:#a33d39;background:#fff8f6}
+.ob-priority-safety ul{margin:4px 0 6px;padding-left:16px}
+.ob-priority-safety li{margin-bottom:5px}
+.ob-priority-safety .text-btn{text-align:left;white-space:normal;overflow-wrap:anywhere}
+@container (min-width:680px){
+ .ob-executive-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (min-width:1040px){
+ .ob-executive-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
