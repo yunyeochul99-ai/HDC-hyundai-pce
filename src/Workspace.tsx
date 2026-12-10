@@ -274,7 +274,14 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
  <div className="toolbar"><div className="search"><Icon name="search" size={18}/><input aria-label="통합 검색" placeholder="설비명, 작업명, 담당자, 메모 검색" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button onClick={()=>setSearch('')} aria-label="검색 지우기">×</button>}</div><div className="toolbar-right"><span className="snapshot">기준자료 <b>2026.10.16</b></span><span className="current-date">{today().replaceAll('-','.')} <Tag tone="green">KST</Tag></span></div></div>
  {search.trim()&&<WorkspaceRecordSearch key={search.trim()} query={search.trim()} records={records.filter(record=>!deletedWorkIds.has(record.id))} onOpen={openInspectionRecord}/>}
  {tab==='procedure'&&<ProcedureTab policy={policy} isAdmin={isAdmin||formApproval.isOwner} onPolicySave={updatePolicy} onCreateWork={()=>openForm('workorder')} onOpenInspection={()=>setTab('inspection')}/>}
- {tab==='overview'&&<OperationsBoard receiverName={record=>{
+ {tab==='overview'&&<OperationsBoard onCementRepairDraft={evidence=>{
+  const equipment=d.equipment.find((eq:D)=>eq.id==='USR-CEMENT-ELEVATOR'&&!retiredEquipment.has(eq.id));
+  if(!equipment){toast('시멘트 엘리베이터 설비 정보를 확인하세요.');return;}
+  setTab('orders');setSearch('');openForm('workorder');setEditorStage('planning');
+  setModal(current=>current?{...current,equipmentId:equipment.id,equipmentName:equipment.name,
+   title:'시멘트 엘리베이터 · 상태 변화 긴급보수 검토',priority:'긴급',note:evidence,
+   planning:{...normalizePlan(current.planning),category:'고장수리',productionImpact:true}}:current);
+ }} receiverName={record=>{
   const ids=linkedFlowIds(record,hub.requests,records);
   const reported=workflow.filter(event=>event.entity_id===record.id&&event.stage==='accept_manual').at(-1);
   const accepted=workflow.filter(event=>ids.has(event.entity_id)&&event.stage==='accept').at(-1);
