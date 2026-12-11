@@ -40,3 +40,13 @@ button.executive-kpi:hover,button.executive-kpi:focus-visible{border-color:#2066
 .executive-priority .executive-production-list{list-style:none;padding:0;display:grid;gap:8px}
 .executive-production-list>li{padding:10px;border:1px solid #ddc9a6;border-radius:6px;background:#fff;overflow-wrap:anywhere}
 .executive-production-list>li>div+div{border-top:1px solid #e9dfcc;margin-top:8px;padding-top:8px}
+.completion-photo-followup {
+  display: block;
+  margin-block-start: 0.45rem;
+  padding: 0.35rem 0.55rem;
+  border-inline-start: 3px solid #a65613;
+  background: #fff4e5;
+  color: #713800;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}

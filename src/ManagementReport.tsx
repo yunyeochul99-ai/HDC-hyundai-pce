@@ -34,6 +34,8 @@ function useCompletionReportEvidence(refresh:number){
  return {rows,failed};
 }
 const completionEvidenceAnchor=(file:string)=>'completion-evidence-'+encodeURIComponent(file);
+const completionPhotoFollowupLabel='사진 보완 필요';
+const completionPhotoFollowupPrefix=completionPhotoFollowupLabel+' · ';
 const completionOriginals=supabase.storage.from('hdc-v2-completion-reports');
 const completionMimeTypes:Record<string,string>={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
 async function completionOriginalKey(name:string){
@@ -122,9 +124,21 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
   {busy&&<p role="status">완료보고서 원본 등록 중…</p>}
   {message&&<p role="status" className="pre-line">{message}</p>}
   {failed?<p role="alert">완료보고서 기록을 조회하지 못했습니다.</p>:rows===null?<p role="status">완료보고서 조회 중…</p>:rows.length?<>
-   {rows.map(row=><details key={row.source_file} id={completionEvidenceAnchor(row.source_file)} className="dashboard-disclosure">
-    <summary>{row.completed_on} · {row.equipment_name} · {row.title}</summary>
-    <p>{row.result}</p>
+   {rows.map(row=>{
+    const resultLines=row.result.split(/\r?\n/);
+    const photoFollowup=resultLines.find(line=>line.startsWith(completionPhotoFollowupPrefix))
+     ?.slice(completionPhotoFollowupPrefix.length).trim();
+    const result=photoFollowup
+     ?resultLines.filter(line=>!line.startsWith(completionPhotoFollowupPrefix)).join('\n').trim()
+     :row.result;
+    return <details key={row.source_file} id={completionEvidenceAnchor(row.source_file)} className="dashboard-disclosure">
+    <summary>
+     {row.completed_on} · {row.equipment_name} · {row.title}
+     {photoFollowup&&<span className="completion-photo-followup">
+      <strong>{completionPhotoFollowupLabel}</strong> · {photoFollowup}
+     </span>}
+    </summary>
+    {result&&<p>{result}</p>}
     <dl>
      <dt>관리번호</dt><dd>{row.equipment_code??'확인 필요'}</dd>
      <dt>작업 시각(한국시간)</dt><dd>{row.actual_start&&row.actual_end?dateTime(row.actual_start)+' ~ '+dateTime(row.actual_end):'원본 미기재'}</dd>
@@ -134,7 +148,8 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
       <button type="button" className="text-btn" onClick={()=>void downloadOriginal(row.source_file)}>{row.source_file}</button>:
       <>{row.source_file} · {originals===null?'등록 상태 확인 중':'서버 미등록'}</>}</dd>
     </dl>
-   </details>)}
+   </details>;
+   })}
   </>:<p>등록된 보완 기록이 없습니다.</p>}
  </section>;
 }
