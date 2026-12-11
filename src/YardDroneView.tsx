@@ -8,7 +8,7 @@ const views={
 } as const;
 type YardView=keyof typeof views;
 
-async function loadYardView(kind:YardView,signal:AbortSignal):Promise<Blob>{
+export async function loadYardView(kind:YardView,signal:AbortSignal):Promise<Blob>{
  const view=views[kind];
  if(typeof DecompressionStream!=='function'||!globalThis.crypto?.subtle)throw Error('Edge 또는 Chrome 최신 버전에서 열어 주세요.');
  const {data,error}=await supabase.storage.from(BUCKET).download(view.file);
