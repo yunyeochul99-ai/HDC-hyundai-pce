@@ -324,13 +324,13 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
  const serviceTitle=service.loadError?'외부 정비점검 · 일정 조회 실패':service.rows===null?'외부 정비점검 · 일정 조회 중':
   nextService?nextService.label+' · 외부점검 '+nextService.date+((nextService.left??0)<0?' 기한 경과':' 예정')+' · '+externalServiceCountdown(nextService.left):`외부 정비점검 · ${externalServiceNoticeDays}일 이내 도래 및 경과 없음`;
  const priorities=[
-  {id:'safety',title:'안전 · 조치 확인 필요 '+safetyCount,
+  {id:'safety',attention:pending.length>0,title:'안전 · 조치 확인 필요 '+safetyCount,
    evidence:safetyFailed||safety===null?null:<><p>선택 기간 불량 {selected.length}건 · 조치 기록 {selected.filter(item=>item.recorded).length}건</p>
     {visiblePending.length>0&&<ul>{visiblePending.map(item=><li key={item.key}>{item.date} · {item.area||'구역 미기재'} · {item.name}
      <button type="button" className="text-btn executive-nav" onClick={()=>navigation.onSafety(item.id)}>기록 열기 ↗</button></li>)}</ul>}
     {visiblePending.length<pending.length&&<p>외 {pending.length-visiblePending.length}건은 안전점검의 전체 기간 목록 참조</p>}</>,
    action:'현장 임시조치, 담당자와 완료 예정일 확인',label:'안전점검 열기',open:()=>navigation.onSafety()},
-  ...(productionIssues.length?[{id:'production',title:'생산 영향 · 대응 확인 필요 '+f(productionIssues.length)+'건',
+  ...(productionIssues.length?[{id:'production',attention:true,title:'생산 영향 · 대응 확인 필요 '+f(productionIssues.length)+'건',
    evidence:<ul className="executive-production-list">{productionIssues.map((issue,index)=><li key={issue[0].id}>
     {issue.map(row=><div key={row.id}>
      <strong>{row.equipmentName} · {row.title}</strong>
@@ -345,11 +345,11 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
     </div>}
    </li>)}</ul>,
    action:null,label:null,open:null}]:[]),
-  ...(cement&&cementIssue<0?[{id:'fft',title:'시멘트 엘리베이터 · 동일 조건 재측정 필요',
+  ...(cement&&cementIssue<0?[{id:'fft',attention:false,title:'시멘트 엘리베이터 · 동일 조건 재측정 필요',
    evidence:<p>{cement.title} · {cement.status} · {cement.assignee||'담당 미지정'}
     <button type="button" className="text-btn executive-nav" onClick={()=>navigation.onRecord(cement.id)}>작업 기록 ↗</button></p>,
    action:'같은 위치와 운전 조건에서 FFT·소음 영상을 다시 기록하고 추세 확인',label:'FFT 기록 열기',open:navigation.onFFT}]:[]),
-  {id:'tbm',title:serviceTitle,
+  {id:'tbm',attention:!!nextService,title:serviceTitle,
    evidence:nextService?<><p>최근 정기점검 {nextService.service?.last_service_date} · 사내 관리 주기 {nextService.service?.interval_months}개월{nextService.service?.vendor?' · '+nextService.service.vendor:''}</p>
     <p>우선 표시 기준 · 한국시간 기준 예정일까지 {externalServiceNoticeDays}일 이내이거나 점검 기한이 지났을 때 표시합니다.</p>
     {otherServices.length>0&&<ul>{otherServices.map(item=><li key={item.key}>{item.label} · {item.date} {(item.left??0)<0?'기한 경과':'예정'} · {externalServiceCountdown(item.left)}</li>)}</ul>}</>:null,
@@ -377,7 +377,7 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
    <h3>{printLayout?'우선 확인과 후속 조치':'우선 확인할 항목'}</h3>
    {printLayout?<div className="table-wrap"><table><thead><tr><th>대상</th><th>확인 근거</th><th>다음 조치</th></tr></thead>
     <tbody>{priorities.map(item=><tr key={item.id}><th scope="row">{item.title}</th><td>{item.evidence??'—'}</td><td>{item.action}</td></tr>)}</tbody></table></div>:
-    priorities.map(item=><details key={item.id} className="executive-priority"><summary>{item.title}</summary>
+    priorities.map(item=><details key={item.id} className={item.attention?'executive-priority needs-attention':'executive-priority'}><summary>{item.title}</summary>
      <div>{item.evidence}{item.action&&<p>{item.action}</p>}{item.open&&<button type="button" className="text-btn" onClick={item.open}>{item.label} ↗</button>}</div>
     </details>)}
   </div>

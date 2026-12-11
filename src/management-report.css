@@ -50,3 +50,10 @@ button.executive-kpi:hover,button.executive-kpi:focus-visible{border-color:#2066
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+
+@media screen and (prefers-reduced-motion:no-preference){
+ .executive-priority.needs-attention>summary{animation:executive-priority-pulse 1.2s ease-in-out infinite}
+}
+@keyframes executive-priority-pulse{
+ 50%{background-color:#ffdfa8}
+}
