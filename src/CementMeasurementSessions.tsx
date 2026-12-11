@@ -14,10 +14,22 @@ function SessionFile({prefix,asset,available,isOwner,onUploaded}:{prefix:string;
  async function open(){
   setBusy(true);setError('');
   try{
-   const {data,error}=await supabase.storage.from(bucket).createSignedUrl(path,1800,media?undefined:{download:asset.name});
-   if(error||!data?.signedUrl)throw error??Error('파일 주소 조회 실패');
-   if(media)setUrl(data.signedUrl);
-   else window.location.assign(data.signedUrl);
+   const storage=supabase.storage.from(bucket);
+   if(media){
+    const {data,error}=await storage.createSignedUrl(path,1800);
+    if(error||!data?.signedUrl)throw error??Error('파일 주소 조회 실패');
+    setUrl(data.signedUrl);
+    return;
+   }
+   const {data,error}=await storage.download(path);
+   if(error||!data?.size)throw error??Error('파일이 비어 있습니다.');
+   const objectUrl=URL.createObjectURL(data);
+   const link=document.createElement('a');
+   link.href=objectUrl;
+   link.download=asset.name;
+   document.body.append(link);
+   try{link.click();}
+   finally{link.remove();window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);}
   }catch{setError('파일을 열지 못했습니다. 다시 시도해 주세요.');}
   finally{setBusy(false);}
  }

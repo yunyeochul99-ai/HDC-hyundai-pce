@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {CatalogEquipment} from './catalog';
+import DashboardDisclosure from './DashboardDisclosure';
 import DailyTeamInterviews from './DailyTeamInterviews';
 import type {InterviewFollowUpActions} from './InterviewFollowUp';
 import EquipmentPicker from './EquipmentPicker';
@@ -67,14 +68,17 @@ export default function PreventiveInbox({equipment,search,onStart,onView,followU
       </form>}
     </section>
     <DailyTeamInterviews followUp={followUp}/>
-    {groups.filter((g,i)=>i!==1||g.items.length>0).map(g=><section className="card facility-review" key={g.name}>
-      <h3>{g.name} <span className="number-pill">{g.items.length}</span></h3>
-      {g.items.length?g.items.map(t=><div className="hub-request" key={t.id}><div><b>{t.title}</b>
+    {groups.filter(g=>g.name!=='이월 점검'||g.items.length>0).map(g=>{
+      const rows=g.items.length?g.items.map(t=><div className="hub-request" key={t.id}><div><b>{t.title}</b>
         <p>{t.kind==='special'?'특별점검':t.kind+' 정기점검'} · 기한 {t.due_on}{t.requested_name?' · 접수 '+t.requested_name:''}</p>
         {t.reason&&<p>{t.reason}</p>}
       </div>{t.blocked?<span>설비·기준 변경 · 확인 필요</span>:<button type="button" className="primary" disabled={!!error} onClick={()=>onStart(t,state.date)}>점검 시작</button>}</div>):
-      <p className="footnote">{search?'검색 결과가 없습니다.':'접수된 항목이 없습니다.'}</p>}
-    </section>)}
+      <p className="footnote">{search?'검색 결과가 없습니다.':'접수된 항목이 없습니다.'}</p>;
+      return <section className="card facility-review" key={g.name}>
+        {g.name==='이월 점검'?<DashboardDisclosure label={`이월 점검 ${g.items.length}건`}>{rows}</DashboardDisclosure>:
+         <><h3>{g.name} <span className="number-pill">{g.items.length}</span></h3>{rows}</>}
+      </section>;
+    })}
     {state.unready.length>0&&<details className="card"><summary>기준 확인 필요 {state.unready.length}건</summary><p>판정 기준이 없는 양식은 정기점검으로 접수하지 않습니다.</p>
       {state.unready.filter(t=>matchesEquipmentSearch(t.title,search)).map(t=><p key={t.id}>{t.title}</p>)}</details>}
     {completed.length>0&&<details className="card"><summary>오늘 결과 등록 {completed.length}건</summary>
