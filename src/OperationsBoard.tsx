@@ -190,6 +190,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
     {otherImpact.map(impactTask)}
    </details>}
    {!cementImpact&&impactReported.some(record=>record.equipmentId==='USR-CEMENT-ELEVATOR')&&fftTrend}
+   {cementImpact&&<a className="text-btn" href="?fft=peak#fft">14:48:03.750 · 최대 6.85 g 구간 보기 ↗</a>}
    <div className="ob-history-shortcuts">
     <button type="button" className={'secondary ob-completed-responses'+(responses.length?' has-responses':'')} onClick={()=>openHistory('selected')}>
      <span>완료된 생산 차질 대응</span>{' '}

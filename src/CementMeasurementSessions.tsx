@@ -1,6 +1,7 @@
-import {useEffect,useState,type ChangeEvent} from 'react';
+import {useEffect,useRef,useState,type ChangeEvent} from 'react';
 import {supabase} from './backend';
 
+const peakAssetId='peak-6.85g.jpg';
 const bucket='hdc-v2-fft-session-files';
 type Asset={id:string;name:string;label:string;mime:string;accept:string};
 type Session={id:string;title:string;notes:string[];assets:Asset[]};
@@ -11,6 +12,17 @@ function SessionFile({prefix,asset,available,isOwner,onUploaded}:{prefix:string;
  const [error,setError]=useState('');
  const path=prefix+'/'+asset.id;
  const media=asset.mime==='video/mp4'||asset.mime==='image/jpeg';
+ useEffect(()=>{
+  if(asset.id!==peakAssetId||!available)return;
+  let active=true;
+  void supabase.storage.from(bucket).createSignedUrl(path,1800).then(({data,error})=>{
+   if(!active)return;
+   if(error||!data?.signedUrl){setError('확대 그래프를 불러오지 못했습니다.');return;}
+   setUrl(data.signedUrl);
+  },()=>{if(active)setError('확대 그래프를 불러오지 못했습니다.');});
+  return ()=>{active=false;};
+ },[asset.id,available,path]);
+
  async function open(){
   setBusy(true);setError('');
   try{
@@ -71,11 +83,29 @@ function MeasurementSession({session,isOwner}:{session:Session;isOwner:boolean})
   });
   return ()=>{active=false;};
  },[prefix]);
+ const peak=session.assets.find(asset=>asset.id===peakAssetId);
+ const peakSection=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  if(!peak||!peakSection.current||new URLSearchParams(window.location.search).get('fft')!=='peak')return;
+  peakSection.current.focus({preventScroll:true});
+  peakSection.current.scrollIntoView({block:'start'});
+  const url=new URL(window.location.href);
+  url.searchParams.delete('fft');
+  window.history.replaceState(window.history.state,'',url);
+ },[peak,available]);
+ const renderFile=(asset:Asset)=><SessionFile key={asset.id} prefix={prefix} asset={asset} available={available?.includes(asset.id)===true} isOwner={isOwner}
+  onUploaded={()=>setAvailable(previous=>[...(previous??[]),asset.id])}/>;
  return <section className="card" aria-label={session.title}>
   <h3>{session.title}</h3>
   {session.notes.map(note=><p key={note}>{note}</p>)}
-  {failed?<p role="alert">서버 첨부 목록을 조회하지 못했습니다.</p>:available===null?<p role="status">서버 첨부 확인 중…</p>:<div className="fft-video-grid">{session.assets.map(asset=><SessionFile key={asset.id} prefix={prefix} asset={asset} available={available.includes(asset.id)} isOwner={isOwner}
-   onUploaded={()=>setAvailable(previous=>[...(previous??[]),asset.id])}/>)}</div>}
+  {failed?<p role="alert">서버 첨부 목록을 조회하지 못했습니다.</p>:available===null?<p role="status">서버 첨부 확인 중…</p>:<>
+   {peak&&<section ref={peakSection} className="fft-limit" tabIndex={-1} aria-label="최대 가속도 구간" style={{scrollMarginTop:96}}>
+    <h4>최대 가속도 구간</h4>
+    <p>로거가 표시한 최대값은 한국시간 14:48:03.750의 벡터합 6.85 g입니다. 저장된 원본에는 바로 앞 14:48:02.750에도 같은 값이 있습니다.</p>
+    {renderFile(peak)}
+   </section>}
+   <div className="fft-video-grid">{session.assets.filter(asset=>asset!==peak).map(renderFile)}</div>
+  </>}
  </section>;
 }
 
