@@ -174,7 +174,10 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    {stopped.length?stopped.map(record=>task(record,<><b>설비 정지 · 재가동 기록 없음</b><small>정지 {record.planning?.downtimeStartAt?.replace('T',' ')}</small><small>다음 확인 · 재가동 여부와 실제 시각</small></>))
     :<p className="ob-empty">재가동 미기록 0건</p>}
    {impactReported.length>0&&<details className="ob-disclosure ob-impact-alert" open><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
-    {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b><small>다음 확인 · {workStep(record)}</small></>))}
+    {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b>
+     <strong className="priority-pulse" style={{display:'block',padding:'6px 8px',margin:'6px 0 4px'}}>
+      다음에 할 일 · {workStep(record)==='승인된 작업의 현장 확인'?'현장에서 승인된 작업의 진행 가능 여부 확인':workStep(record)}
+     </strong></>))}
    </details>}
    {impactReported.some(record=>record.equipmentId==='USR-CEMENT-ELEVATOR')&&<CementFftEarlyWarning isOwner={isOwner} onMeasurements={()=>onGo('fft')} onDraft={onCementRepairDraft}/>}
    <div className="ob-history-shortcuts">
