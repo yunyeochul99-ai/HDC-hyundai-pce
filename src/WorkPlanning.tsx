@@ -11,6 +11,11 @@ export type PlanningRecord={id:string;type:string;title:string;equipmentName:str
 const money=(v:number|null)=>v===null?'비용 미입력':`${new Intl.NumberFormat('ko-KR').format(v)}원`;
 const categories:WorkPlan['category'][]=['예방보전','상태기반','고장수리','개선보전','유휴설비관리','긴급사후보전','신규설치','설비교체','설비해체'];
 
+export function setProductionImpact(plan:WorkPlan,impact:boolean,canApprove:boolean):WorkPlan{
+ if(plan.productionImpact===impact)return plan;
+ return {...plan,productionImpact:impact,approval:!canApprove&&plan.approval==='승인'?'미검토':plan.approval};
+}
+
 export function PlanFields({value,onChange,isAdmin,policy,status='접수',mode='all'}:{value:WorkPlan;onChange:(p:WorkPlan)=>void;isAdmin:boolean;policy:MaintenancePolicy;status?:string;mode?:'planning'|'all'}){
  const p=normalizePlan(value),a=assessPlan(p,policy,status);
  const change=(key:keyof WorkPlan,value:unknown)=>{
@@ -27,7 +32,11 @@ export function PlanFields({value,onChange,isAdmin,policy,status='접수',mode='
   {isInstallation(p)&&<InstallationFields value={p} onChange={onChange}/>}
   {(p.window==='weekday'||mode==='all')&&<section className="facility-review"><h4>별도 작업 일정 · 한국 시간</h4><div className="form-grid">{([['plannedStartAt','계획 정비 시작',false],['plannedEndAt','계획 정비 종료',false],['actualStartAt','실제 정비 시작',false],['actualEndAt','실제 정비 종료',false]] as const).filter(([key])=>mode!=='planning'||key.startsWith('planned')).map(([key,label,required])=><label key={key}>{label}{required?' (필수)':' (추후 입력 가능)'}<input data-save-field={key} type="datetime-local" step="60" required={required} value={p[key]} onChange={e=>change(key,e.target.value)}/></label>)}</div><p className="planning-help">계획 시각은 나중에 보완할 수 있습니다. 실제 시작·종료는 보전작업완료 탭에서 등록하세요. 자정을 넘기면 종료 날짜도 다음 날짜로 선택하세요.</p><p>계획 정비 경과시간: {workIntervalMinutes(p.plannedStartAt,p.plannedEndAt)??'미입력'}분{mode!=='planning'&&<> · 실제 정비 경과시간: {workIntervalMinutes(p.actualStartAt,p.actualEndAt)??'미입력'}분</>}</p><small>시간대와 경과시간을 생산 실적과 대조하여 생산 영향을 분석하세요.</small></section>}
   {p.window==='sundayEmergency'&&<label className="planning-note">일요일 긴급 작업 사유<textarea data-save-field="emergencyReason" value={p.emergencyReason} maxLength={2000} onChange={e=>change('emergencyReason',e.target.value)} placeholder="일요일에 조치해야 하는 이유, 고장·생산 영향, 긴급 조치 범위와 담당 인원"/><small>접수·보류로 먼저 등록할 수 있으며, 배정·진행·완료는 관리자 승인 후 가능합니다.</small></label>}
-  <div className="planning-checks">{([['qualityImpact','제품 품질에 영향'],['productionImpact','생산·설비 가용성에 영향'],['idleEquipment','유휴설비 보존·비용 최소화 작업']] as const).map(([key,label])=><label key={key}><input data-save-field={key} type="checkbox" checked={p[key]} onChange={e=>change(key,e.target.checked)}/>{label}</label>)}</div>
+  <label className="production-impact-field">
+   <input data-save-field="productionImpact" type="checkbox" checked={p.productionImpact} onChange={e=>onChange(setProductionImpact(p,e.target.checked,isAdmin))}/>
+   <span><strong>생산 영향 · 설비 가용성</strong><small>설비 정지, 생산량 감소 또는 우회 생산이 예상되거나 발생하면 표시하세요.</small></span>
+  </label>
+  <div className="planning-checks">{([['qualityImpact','제품 품질에 영향'],['idleEquipment','유휴설비 보존·비용 최소화 작업']] as const).map(([key,label])=><label key={key}><input data-save-field={key} type="checkbox" checked={p[key]} onChange={e=>change(key,e.target.checked)}/>{label}</label>)}</div>
   <section className="role-zone-approver"><p className="role-zone-label">최종 승인 · 윤여철 공장장</p><div className="planning-review"><div><b>특별관리 검토</b><p>신규설치·교체·해체 · 일요일 긴급 작업 · 장기 90분 초과 · 고액 {policy.highCostThreshold===null?'기준 미설정':`${money(policy.highCostThreshold)} 이상`}</p></div><label>검토 상태<select data-save-field="approval" value={p.approval} onChange={e=>change('approval',e.target.value)}><option>미검토</option><option>검토요청</option><option disabled={!isAdmin}>승인</option><option disabled={!isAdmin}>반려</option></select></label></div>
   <label className="planning-note">검토·승인 근거<textarea data-save-field="approvalNote" value={p.approvalNote} maxLength={2000} disabled={!isAdmin&&['승인','반려'].includes(p.approval)} onChange={e=>change('approvalNote',e.target.value)} placeholder="구두 보고·승인자와 일시, 승인 범위, 즉시 조치한 이유 및 생산 인계 근거"/></label><p className="planning-help">승인·반려는 관리자만 저장할 수 있습니다. 승인 후 계획이 변경되면 재검토하며, 작업 승인은 현장 작업허가를 대신하지 않습니다.</p></section>
   {mode!=='planning'&&<>  <div className="planning-section-head"><h3><ShieldCheck size={17}/>실행·복구 확인</h3><span className="facility-review-label">시설팀 확인</span></div><div className="planning-checks">{([['safetyChecked','작업 전 현장 안전절차 확인'],['functionChecked','복구 후 기능 시험 확인'],['qualityChecked','제품 품질 요구사항 확인'],['productionHandedOver','생산 담당자 인계 확인']] as const).map(([key,label])=><label key={key}><input data-save-field={key} type="checkbox" checked={p[key]} onChange={e=>change(key,e.target.checked)}/>{label}</label>)}</div><p className="planning-help">완료 처리에는 위 확인과 실제 시간·비용 입력이 필요합니다. 비용이 없으면 0원을 명시합니다.</p>

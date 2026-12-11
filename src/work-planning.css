@@ -19,3 +19,15 @@
 .facility-review label.work-window-field select {
  border-color: #b52530;
 }
+
+.work-planning-fields .production-impact-field{display:flex;align-items:center;gap:12px;margin:15px 0;padding:13px 14px;min-height:52px;border:2px solid #b32632;border-radius:8px;background:#fff2f2;color:#8c1424;cursor:pointer}
+.production-impact-field input{width:21px;height:21px;flex:none;accent-color:#a51729}
+.production-impact-field strong{display:block;font-size:18px;font-weight:800}
+.production-impact-field small{display:block;margin-top:4px;color:#66353a;font-size:12px}
+.production-impact-field:has(input:not(:checked)){animation:production-impact-highlight 1.35s ease-in-out 4}
+@keyframes production-impact-highlight{50%{background-color:#ffd8dd;box-shadow:inset 0 0 0 2px #c23543}}
+@media (prefers-reduced-motion:reduce){.production-impact-field:has(input:not(:checked)){animation:none}}
+.production-impact-confirm{margin:0 18px 16px;padding:12px 14px;border:2px solid #b32632;border-radius:8px;background:#fff2f2;min-width:0}
+.production-impact-confirm legend{font-size:16px;font-weight:800;color:#8c1424;padding:0 6px}
+.production-impact-confirm p{margin:4px 0 10px}
+.production-impact-confirm .button-row{flex-wrap:wrap;gap:8px}
