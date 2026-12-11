@@ -1,6 +1,6 @@
 export const intakeMethods=[
  ['cbm','상태보전 (CBM)'],['tbm','주기보전 (TBM)'],['dm','일상보전 (DM)'],['ir','분해점검형 보전 (IR)'],
- ['pbm','계획사후보전 (PBM)'],['ebm','긴급사후보전 (EBM)'],['cm','개량보전 (CM)'],['mp','보전예방 (MP)'],
+ ['pdm','예지보전 (PdM)'],['pbm','계획사후보전 (PBM)'],['ebm','긴급사후보전 (EBM)'],['cm','개량보전 (CM)'],['mp','보전예방 (MP)'],
 ] as const;
 export type IntakeMethod=(typeof intakeMethods)[number][0];
 const marker=new RegExp('^\\[보전방식:('+intakeMethods.map(([code])=>code).join('|')+')\\]\\r?\\n');
