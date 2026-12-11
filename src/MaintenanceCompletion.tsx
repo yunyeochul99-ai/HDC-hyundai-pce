@@ -15,15 +15,16 @@ type Row={id:string;note?:string;title:string;equipmentName:string;assignee:stri
 export default function MaintenanceCompletion({isOwner,onOwnerEdit,onDelete,onWorkflowSaved,onAssignedCompletion,workflow,requests,allRecords,records,onEdit,onView,onPlan,canEdit}:{isOwner:boolean;onOwnerEdit:(id:string)=>void;onDelete:(id:string)=>void;onWorkflowSaved:(events:FlowEvent[])=>void;onAssignedCompletion:(record:Row)=>void;workflow:FlowEvent[];requests:InspectionRequest[];allRecords:Row[];records:Row[];onEdit:(id:string,status:string)=>void;onView:(record:Row)=>void;onPlan:()=>void;canEdit:(id:string)=>boolean}){
  const [filter,setFilter]=useState('완료 기록');const matches=(r:Row,v:string)=>v==='전체'||(v==='완료 기록'?r.status==='완료':v==='진행 중'?r.status==='진행':r.status!=='완료'&&r.status!=='진행');const [start,setStart]=useState('');
  const [end,setEnd]=useState('');
- const matching=records.filter(r=>{
-  if(!matches(r,filter))return false;
-  if(filter!=='완료 기록'||(!start&&!end))return true;
+ const inView=(r:Row,view:string)=>{
+  if(!matches(r,view))return false;
+  if(view!=='완료 기록'||(!start&&!end))return true;
   const date=normalizePlan(r.planning).actualEndAt.slice(0,10);
   return !!date&&(!start||date>=start)&&(!end||date<=end);
- });
+ };
+ const matching=records.filter(r=>inView(r,filter));
  const [method,setMethod]=useState<IntakeMethod|''|null>(null);
  const visible=method===null?matching:matching.filter(r=>workRecordMethod(r)===method);
- return <section className="facility-operations-zone"><p className="facility-review-label">시설팀 · 승인 후 작업 실행·완료 등록</p><h2>보전 작업 실행·완료</h2><p>계획과 승인은 ‘계획 [보전 작업]’에서, 실제 보전 시작·종료 시각과 수리 결과는 이곳에서 등록하세요.</p><div className="filter-tabs">{['완료 기록','완료 대기','진행 중','전체'].map(v=><button type="button" key={v} className={filter===v?'selected':''} aria-pressed={filter===v} onClick={()=>{setFilter(v);setMethod(null);}}>{v}<span>{records.filter(r=>matches(r,v)).length}</span></button>)}</div><p className="footnote">{filter==='완료 대기'?'아직 시작하지 않았거나 보류한 작업입니다. ':''}검색 중이면 검색 결과 기준 건수입니다.</p>{filter==='완료 기록'&&<div className="button-row">
+ return <section className="facility-operations-zone"><p className="facility-review-label">시설팀 · 승인 후 작업 실행·완료 등록</p><h2>보전 작업 실행·완료</h2><p>계획과 승인은 ‘계획 [보전 작업]’에서, 실제 보전 시작·종료 시각과 수리 결과는 이곳에서 등록하세요.</p><div className="filter-tabs">{['완료 기록','완료 대기','진행 중','전체'].map(v=><button type="button" key={v} className={filter===v?'selected':''} aria-pressed={filter===v} onClick={()=>{setFilter(v);setMethod(null);}}>{v}<span>{records.filter(r=>inView(r,v)).length}</span></button>)}</div><p className="footnote">{filter==='완료 대기'?'아직 시작하지 않았거나 보류한 작업입니다. ':''}검색 중이면 검색 결과 기준 건수입니다.</p>{filter==='완료 기록'&&<div className="button-row">
  <label>완료일 시작<input type="date" value={start} max={end||undefined} onChange={e=>setStart(e.target.value)}/></label>
  <label>완료일 종료<input type="date" value={end} min={start||undefined} onChange={e=>setEnd(e.target.value)}/></label>
  {(start||end)&&<button type="button" className="secondary" onClick={()=>{setStart('');setEnd('');}}>기간 초기화</button>}
