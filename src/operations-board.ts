@@ -92,7 +92,8 @@ export function workStep(r:OpsRecord){
  return '시설팀 접수·계획 확인';
 }
 export function maintenanceMethodLabel(method:string,category:string,statutory:boolean){
- const codes=intakeMethods.map(([code])=>code.toUpperCase()).filter(code=>new RegExp('\\b'+code+'\\b','i').test(method));
+ const pattern=new RegExp('\\b(?:'+intakeMethods.map(([code])=>code).join('|')+')\\b','gi');
+ const codes=[...new Set(Array.from(method.matchAll(pattern),match=>match[0].toUpperCase()))];
  if(statutory)return ['법정검사',...codes].join(' · ');
  if(codes.length)return codes.join(' · ');
  if(category==='상태기반')return 'CBM';
