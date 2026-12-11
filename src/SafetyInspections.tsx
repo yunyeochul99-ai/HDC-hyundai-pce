@@ -7,6 +7,12 @@ import {loadSafetyInspections,newSafetyInspection,saveSafetyInspection,hasRecord
 import './safety-inspection.css';
 
 const periods:SafetyCadence[]=['일별','주별','월별'];
+const completionFilters=[
+ {value:'전체',label:'전체'},
+ {value:'완료',label:'완료'},
+ {value:'작성중',label:'미완료'},
+] as const;
+type CompletionFilter=typeof completionFilters[number]['value'];
 const dateText=(value:string)=>value?value.replaceAll('-','.'): '날짜 미기재';
 const timeText=(value:string)=>{const d=new Date(value);return Number.isNaN(d.valueOf())?'':new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(d);};
 const signature=(r:SafetyInspection)=>JSON.stringify({cadence:r.cadence,inspection_date:r.inspection_date,area:r.area,inspector:r.inspector,shift:r.shift,follow_up:r.follow_up,items:r.items,status:r.status});
@@ -56,6 +62,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
  const [record,setRecord]=useState<SafetyInspection|null>(draft?.record ?? null);
  const [saved,setSaved]=useState<SafetyInspection|null>(draft?.saved ?? null);
  const [period,setPeriod]=useState<SafetyCadence>(draft?.record.cadence ?? '일별');
+ const [completion,setCompletion]=useState<CompletionFilter>('전체');
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  const [mode,setMode]=useState<'view'|'edit'>(draft ? 'edit' : 'view');
  const [error,setError]=useState('');
@@ -94,7 +101,28 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
   }
  }
  useEffect(()=>{void refresh(true);},[]);
- const visible=rows.filter(r=>r.cadence===period);
+ const recordsByPeriod=periods.map(cadence=>{
+  const records=rows.filter(row=>row.cadence===cadence);
+  return {
+   cadence,
+   전체:records,
+   완료:records.filter(row=>row.status==='완료'),
+   작성중:records.filter(row=>row.status==='작성중'),
+  };
+ });
+ const visible=recordsByPeriod.find(group=>group.cadence===period)?.[completion]??[];
+ const completionLabel=completionFilters.find(filter=>filter.value===completion)?.label;
+ function filterRecords(cadence:SafetyCadence,filter:CompletionFilter){
+  setPeriod(cadence);
+  setCompletion(filter);
+  if(!saving&&!dirty&&record&&(record.cadence!==cadence||(filter!=='전체'&&record.status!==filter))){
+   setRecord(null);
+   setSaved(null);
+   setMode('view');
+   setError('');
+   setNotice('');
+  }
+ }
  function startNew(){if(saving)return;if(dirty&&!window.confirm('저장하지 않은 내용을 버리고 새 점검표를 작성할까요?'))return;setPendingPhotos({});const next=newSafetyInspection(period,userName);setRecord(next);setSaved(null);setMode('edit');setError('');setNotice('');}
  const detailRef=useRef<HTMLDivElement>(null);
  function revealMobileDetail(){
@@ -156,6 +184,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
    setRecord(result);
    setSaved(result);
    setPeriod(result.cadence);
+   setCompletion(current=>current==='전체'?current:result.status);
    setMode(status === '완료' ? 'view' : 'edit');
    setNotice(status === '완료' ? '점검 완료 기록을 저장했습니다.' : '작성 중으로 저장했습니다. '+result.cadence+' 점검기록에서 이어서 작성할 수 있습니다.');
   }
@@ -237,10 +266,23 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
  return <DashboardDisclosure label="일·주·월 안전점검 기록" open><section className="safety-inspection-root">
   <div className="safety-screen">
    <div className="safety-intro card"><div><span className="safety-eyebrow">FIELD SAFETY CHECK</span><h2>일·주·월 안전점검 기록</h2><p>점검 결과와 부적합 조치 필요사항을 남기고 저장된 기록을 출력합니다.</p></div><button className="secondary" onClick={()=>void refresh()} disabled={loading||saving}>기록 새로고침</button></div>
-   <div className="safety-cadence-tabs" role="tablist" aria-label="점검 주기">{periods.map(p=><button type="button" role="tab" aria-selected={period===p} className={period===p?'active':''} key={p} onClick={()=>setPeriod(p)}>{p} 점검 <span>{rows.filter(r=>r.cadence===p).length}</span></button>)}</div>
+   <div className="safety-cadence-tabs" aria-label="점검 주기별 기록 필터">
+    {recordsByPeriod.map(group=><div className="safety-cadence-group" key={group.cadence} role="group" aria-label={group.cadence+' 점검'}>
+     <b>{group.cadence} 점검</b>
+     {completionFilters.map(filter=>{
+      const active=period===group.cadence&&completion===filter.value;
+      const count=loading||listError?'—':group[filter.value].length+'건';
+      return <button type="button" key={filter.value} className={active?'active':''} aria-pressed={active}
+       aria-label={group.cadence+' 점검 '+filter.label+' '+count}
+       onClick={()=>filterRecords(group.cadence,filter.value)}>
+       {filter.label} <span>{count}</span>
+      </button>;
+     })}
+    </div>)}
+   </div>
    <div className="safety-workspace">
-    <aside className="safety-record-list card"><div className="card-heading"><div><h3>{period} 점검기록</h3><p>최근 기록부터 표시</p></div><button type="button" className="primary" onClick={startNew}>새 점검표 +</button></div>
-     {loading?<p className="safety-empty">서버 기록을 확인하고 있습니다…</p>:listError?<p role="alert" className="error-msg">기록 조회 실패. {listError}</p>:visible.length?visible.map(row=><button type="button" className={'safety-record-row '+(record?.id===row.id?'selected':'')} key={row.id} onClick={()=>openFromList(row)}><span className="safety-record-top"><b>{dateText(row.inspection_date)} · {row.area||'구역 미기재'}</b><em className={row.items.some(i=>i.result==='불량')?'issue':''}>{row.status==='작성중'?'작성 중':'완료'}{row.items.some(i=>i.result==='불량')?' · 불량 항목 있음':''}</em></span><span>{row.inspector||'점검자 미기재'}{row.shift?' · '+row.shift:''} · {row.items.filter(i=>i.excludedResult===undefined&&i.result!=='미점검').length}/{row.items.filter(i=>i.excludedResult===undefined).length}항목</span><small>{row.items.filter(i=>i.result==='불량').length?'불량 '+row.items.filter(i=>i.result==='불량').length+'건 · ':''}수정 {timeText(row.updated_at)}</small></button>):<p className="safety-empty">이 주기의 기록이 없습니다. 새 점검표를 작성하세요.</p>}
+    <aside className="safety-record-list card"><div className="card-heading"><div><h3>{period} 점검기록</h3><p role="status">{completionLabel} · 최근 기록부터 표시</p></div><button type="button" className="primary" onClick={startNew}>새 점검표 +</button></div>
+     {loading?<p className="safety-empty">서버 기록을 확인하고 있습니다…</p>:listError?<p role="alert" className="error-msg">기록 조회 실패. {listError}</p>:visible.length?visible.map(row=><button type="button" className={'safety-record-row '+(record?.id===row.id?'selected':'')} key={row.id} onClick={()=>openFromList(row)}><span className="safety-record-top"><b>{dateText(row.inspection_date)} · {row.area||'구역 미기재'}</b><em className={row.items.some(i=>i.result==='불량')?'issue':''}>{row.status==='작성중'?'작성 중':'완료'}{row.items.some(i=>i.result==='불량')?' · 불량 항목 있음':''}</em></span><span>{row.inspector||'점검자 미기재'}{row.shift?' · '+row.shift:''} · {row.items.filter(i=>i.excludedResult===undefined&&i.result!=='미점검').length}/{row.items.filter(i=>i.excludedResult===undefined).length}항목</span><small>{row.items.filter(i=>i.result==='불량').length?'불량 '+row.items.filter(i=>i.result==='불량').length+'건 · ':''}수정 {timeText(row.updated_at)}</small></button>):<p className="safety-empty">{completion==='전체'?'이 주기의 기록이 없습니다. 새 점검표를 작성하세요.':completionLabel+' 점검기록이 없습니다.'}</p>}
     </aside>
     <div className="safety-form card" ref={detailRef} tabIndex={-1}>
      {!record?<div className="safety-empty large"><span>✓</span><h3>점검기록을 선택하거나 새로 작성하세요</h3><p>일별·주별·월별 점검표와 저장된 기록을 이곳에서 관리할 수 있습니다.</p><button type="button" className="primary" onClick={startNew}>새 {period} 점검표 작성</button></div>:<>
