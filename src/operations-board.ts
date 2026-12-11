@@ -1,3 +1,4 @@
+import {intakeMethods} from './intake-method';
 import {validForecastDate} from './preventive-forecast.ts';
 import {cmResult} from './cm-improvement.ts';
 import {waitingBaseline,waitingResult} from './bottleneck-review.ts';
@@ -91,7 +92,7 @@ export function workStep(r:OpsRecord){
  return '시설팀 접수·계획 확인';
 }
 export function maintenanceMethodLabel(method:string,category:string,statutory:boolean){
- const codes=['TBM','CBM','DM','IR'].filter(code=>new RegExp('\\b'+code+'\\b','i').test(method));
+ const codes=intakeMethods.map(([code])=>code.toUpperCase()).filter(code=>new RegExp('\\b'+code+'\\b','i').test(method));
  if(statutory)return ['법정검사',...codes].join(' · ');
  if(codes.length)return codes.join(' · ');
  if(category==='상태기반')return 'CBM';
