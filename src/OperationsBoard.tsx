@@ -35,7 +35,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  onCementRepairDraft?:(evidence:string)=>void;
  receiverName?:(record:OpsRecord)=>string|undefined;
  onSafetyRecord:(id:string)=>void;
- records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string)=>void;onPlan:(id:string)=>void;
+ records:OpsRecord[];plans:OpsPlan[];today:string;onRecord:(id:string, focusChecklist?:boolean)=>void;onPlan:(id:string)=>void;
  onGo:(tab:string)=>void;onIntake:(view:'오늘 예방점검'|'이상 접수')=>void;costCase:ReactNode;isOwner:boolean;afterProductionEffects?:ReactNode;afterActions?:ReactNode;
  onEvidenceEdit:(id:string,field:'actualCost'|'downtimeStartAt'|'downtimeEndAt'|'approvalNote')=>void;
 }){
@@ -145,6 +145,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const limit=3;
  const list=<T,>(values:T[])=>expanded?values:values.slice(0,limit);
  const cementPair=cementImpactRelatedWork(records);
+ const cementFollowUp=cementPair?.[1];
  const pairIds=new Set(cementPair?.map(record=>record.id));
  const cementImpact=cementPair&&impactReported.some(record=>pairIds.has(record.id))?cementPair:null;
  const otherImpact=cementImpact?impactReported.filter(record=>!pairIds.has(record.id)):impactReported;
@@ -180,6 +181,12 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    <h3 id="ob-production-now">생산 차질과 대응</h3>
    {stopped.length?stopped.map(record=>task(record,<><b>설비 정지 · 재가동 기록 없음</b><small>정지 {record.planning?.downtimeStartAt?.replace('T',' ')}</small><small>다음 확인 · 재가동 여부와 실제 시각</small></>))
     :<p className="ob-empty">재가동 미기록 0건</p>}
+   {cementFollowUp&&['접수','배정','진행','보류'].includes(cementFollowUp.status)&&
+    <button type="button" className="ob-urgent-record" onClick={()=>onRecord(cementFollowUp.id,true)}>
+     <b>시멘트 엘리베이터 · 다음 할 일</b>
+     <small>카메라·로거 시각 맞추기 → 영상·FFT 동시 기록 → 충격음·진동 피크 대조</small>
+     <small><b>후속 점검표 열기 ↗</b></small>
+    </button>}
    {impactIssues>0&&<details className="ob-disclosure ob-impact-alert" open={!cementImpact||undefined}>
     <summary>{cementImpact?`생산 영향 ${impactIssues}건 · 관련 작업 ${impactWork}건`:`생산 영향 등록 ${impactIssues}건 · 현장 상태 확인`}</summary>
     {cementImpact&&<section className="ob-cement-related">
