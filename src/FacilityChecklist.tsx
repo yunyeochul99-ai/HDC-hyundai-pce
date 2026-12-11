@@ -1,8 +1,9 @@
 import {useRef,useState} from 'react';
 import {readableError,supabase} from './backend';
+import {checklistRows} from './checklist-items';
 
 type Item={name:string;standard:string;result:string;value?:string;note?:string};
-type RecordData={id:string;version:number;items:Item[];updatedAt?:string};
+type RecordData={id:string;version:number;items:Item[];type?:string;equipmentId?:string;note?:string;updatedAt?:string};
 type Change={index:number;result:string;value:string};
 
 export default function FacilityChecklist({record,onSaved}:{record:RecordData;onSaved:(record:RecordData)=>void}){
@@ -27,11 +28,11 @@ export default function FacilityChecklist({record,onSaved}:{record:RecordData;on
   return <section aria-label="기전팀 점검 항목" className="workflow-trail">
     <h3>기전팀 점검 항목</h3>
     <p>확인한 항목의 판정과 측정값·메모를 저장합니다. 아직 확인하지 않은 항목은 미점검으로 남겨 두세요.</p>
-    {record.items.map((item,index)=>{
+    {checklistRows(record).map(({item,index},position)=>{
       const current=draft[index]||{index,result:item.result,value:item.value||''};
       const patch=(v:Partial<Change>)=>setDraft(d=>({...d,[index]:{...current,...v}}));
       return <div key={index} className="workflow-step facility" style={{marginBottom:8}}>
-        <b>{index+1}. {item.name}</b>
+        <b>{position+1}. {item.name}</b>
         {item.standard&&<small>{item.standard}</small>}
         <div className="check-controls">
           <div className="segmented" role="group" aria-label={item.name+' 판정'}>

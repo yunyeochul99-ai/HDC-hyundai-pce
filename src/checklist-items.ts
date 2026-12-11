@@ -11,3 +11,24 @@ export function groupChecklistResults(items: readonly ChecklistItem[]) {
   }
   return [...groups].map(([name, results]) => ({name, results: [...results.values()]}));
 }
+
+const blankCheck=(item:ChecklistItem)=>item.result==='미점검'&&!item.value?.trim()&&!item.note?.trim();
+const checklistKey=(item:ChecklistItem)=>JSON.stringify([item.name,item.standard]);
+
+export function checklistRows<T extends ChecklistItem>(record:{
+  type?:string;equipmentId?:string;note?:string;items:readonly T[];
+}){
+  const rows=record.items.map((item,index)=>({item,index}));
+  if(record.type!=='workorder'||record.equipmentId!=='USR-CEMENT-ELEVATOR'||
+    !record.note?.split(/\r?\n/).includes('[PDM:cement-elevator-fft]'))return rows;
+
+  const recorded=new Set(record.items.filter(item=>!blankCheck(item)).map(checklistKey));
+  const seen=new Set<string>();
+  return rows.filter(({item})=>{
+    if(!blankCheck(item))return true;
+    const key=checklistKey(item);
+    if(recorded.has(key)||seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
+}
