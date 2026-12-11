@@ -6,7 +6,7 @@ import {Fragment,useEffect,useState} from 'react';
 import {normalizePlan,workIntervalMinutes,type WorkPlan} from './maintenance';
 import './management-report.css';
 import {supabase,validatedPhoto} from './backend';
-import {hasRecordedSafetyAction,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
+import {isSafetyActionComplete,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
 import {useExternalServiceSchedules} from './ExternalServiceSchedules';
 
 type CompletionEvidence={
@@ -305,7 +305,7 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
  const service=useExternalServiceSchedules(today);
  const findings=(safety??[]).flatMap(row=>row.items
   .filter(item=>item.result==='불량'&&item.excludedResult===undefined)
-  .map(item=>({id:row.id,key:row.id+':'+item.id,date:row.inspection_date,area:row.area,name:item.name,recorded:hasRecordedSafetyAction(item.action)})));
+  .map(item=>({id:row.id,key:row.id+':'+item.id,date:row.inspection_date,area:row.area,name:item.name,recorded:isSafetyActionComplete(item.action)})));
  const pending=findings.filter(item=>!item.recorded).sort((a,b)=>b.date.localeCompare(a.date));
  const selected=findings.filter(item=>item.date>=start&&item.date<=end);
  const visiblePending=printLayout?pending.slice(0,4):pending;

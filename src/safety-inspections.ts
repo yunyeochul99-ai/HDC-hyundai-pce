@@ -2,9 +2,12 @@ import {supabase,readableError} from './backend';
 
 export type SafetyCadence='일별'|'주별'|'월별';
 export type SafetyResult='미점검'|'양호'|'불량'|'해당없음';
-export type SafetyAction={at:string;person:string;description:string;beforePhotoId?:string;secondBeforePhotoId?:string;afterPhotoId?:string;referencePhotoId?:string;inspectionPhotoId?:string;secondInspectionPhotoId?:string};
+export type SafetyAction={at:string;person:string;description:string;completedAt?:string;completedBy?:string;beforePhotoId?:string;secondBeforePhotoId?:string;afterPhotoId?:string;referencePhotoId?:string;inspectionPhotoId?:string;secondInspectionPhotoId?:string};
 export function hasRecordedSafetyAction(action?:SafetyAction):boolean{
  return Boolean(action?.at&&action.person?.trim()&&action.description?.trim());
+}
+export function isSafetyActionComplete(action?:SafetyAction):boolean{
+ return Boolean(action?.completedAt&&action.completedBy&&hasRecordedSafetyAction(action));
 }
 export type SafetyItem={id:string;name:string;standard:string;result:SafetyResult;note:string;custom?:boolean;excludedResult?:SafetyResult;action?:SafetyAction};
 export type SafetyInspection={id:string;cadence:SafetyCadence;inspection_date:string;area:string;inspector:string;shift:string;status:'작성중'|'완료';follow_up:string;items:SafetyItem[];version:number;created_by:string;updated_by:string;created_at:string;updated_at:string};
@@ -47,6 +50,19 @@ const templates:Record<SafetyCadence,{name:string;standard:string}[]>={
 };
 
 const id=()=>crypto.randomUUID();
-export function newSafetyInspection(cadence:SafetyCadence,inspector=''):SafetyInspection{return {id:id(),cadence,inspection_date:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),area:'',inspector,shift:'',status:'작성중',follow_up:'',items:templates[cadence].map(x=>({id:id(),...x,result:'미점검',note:''})),version:0,created_by:'',updated_by:'',created_at:'',updated_at:''};}
-export async function loadSafetyInspections():Promise<SafetyInspection[]>{const {data,error}=await supabase.from('hdc_v2_safety_inspections').select('id,cadence,inspection_date,area,inspector,shift,status,follow_up,items,version,created_by,updated_by,created_at,updated_at').order('inspection_date',{ascending:false}).order('updated_at',{ascending:false});if(error)throw Error(readableError(error));return (data||[]) as SafetyInspection[];}
+export function newSafetyInspection(cadence:SafetyCadence,inspector=''):SafetyInspection{const now=new Date();return {id:id(),cadence,inspection_date:now.toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),area:'',inspector,shift:new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now),status:'작성중',follow_up:'',items:templates[cadence].map(x=>({id:id(),...x,result:'미점검',note:''})),version:0,created_by:'',updated_by:'',created_at:'',updated_at:''};}
+export async function loadSafetyInspections():Promise<SafetyInspection[]>{
+ const pageSize=500;
+ const records=new Map<string,SafetyInspection>();
+ for(let start=0;;start+=pageSize){
+  const {data,error}=await supabase.from('hdc_v2_safety_inspections')
+   .select('id,cadence,inspection_date,area,inspector,shift,status,follow_up,items,version,created_by,updated_by,created_at,updated_at')
+   .order('inspection_date',{ascending:false}).order('updated_at',{ascending:false}).order('id')
+   .range(start,start+pageSize-1);
+  if(error)throw Error(readableError(error));
+  const page=(data??[]) as SafetyInspection[];
+  for(const row of page)records.set(row.id,row);
+  if(page.length<pageSize)return [...records.values()];
+ }
+}
 export async function saveSafetyInspection(record:SafetyInspection,expectedVersion:number):Promise<SafetyInspection>{const {data,error}=await supabase.rpc('hdc_v2_safety_inspection_save',{p_record:record,p_expected_version:expectedVersion});if(error)throw Error(readableError(error));return data as SafetyInspection;}

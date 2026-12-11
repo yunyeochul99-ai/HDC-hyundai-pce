@@ -4,7 +4,7 @@ import {CostEvidence} from './CostEvidence';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {buildOperations,cementFollowUpProgress,hasPendingRestart,productionImpactGroups,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
-import {hasRecordedSafetyAction,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
+import {isSafetyActionComplete,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
 import './operations-board.css';
 const num=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 const timeChange=(n:number)=>n>0?num(n)+'분 단축':n<0?num(-n)+'분 증가':'변화 없음';
@@ -65,7 +65,7 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const board=buildOperations(records,plans,today,reportPeriod?(reportMonth?'month':'year'):range,selectedPeriod);
  const safetyFindings=(safetyRows??[])
   .flatMap(row=>row.items.filter(item=>item.result==='불량'&&item.excludedResult===undefined)
-   .map(item=>({key:row.id+':'+item.id,id:row.id,date:row.inspection_date,area:row.area||'구역 미기재',name:item.name,actionRecorded:hasRecordedSafetyAction(item.action)})));
+   .map(item=>({key:row.id+':'+item.id,id:row.id,date:row.inspection_date,area:row.area||'구역 미기재',name:item.name,actionRecorded:isSafetyActionComplete(item.action)})));
  const pendingSafetyFindings=safetyFindings.filter(item=>!item.actionRecorded);
  const periodSafetyFindings=safetyFindings.filter(item=>item.date>=board.start&&item.date<=board.end);
  const recordedSafetyCount=periodSafetyFindings.filter(item=>item.actionRecorded).length;
