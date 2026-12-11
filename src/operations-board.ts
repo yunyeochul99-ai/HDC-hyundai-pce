@@ -17,6 +17,15 @@ export function dateRange(today:string,range:Horizon){
  const start=d.valueOf()-((d.getUTCDay()+6)%7)*dayMs;
  return [fmt(new Date(start)),fmt(new Date(start+6*dayMs))] as const;
 }
+export function cementImpactRelatedWork(records:OpsRecord[]):[OpsRecord,OpsRecord]|null{
+ const cementWork=records.filter(record=>record.type==='workorder'&&record.equipmentId==='USR-CEMENT-ELEVATOR');
+ const forMarker=(marker:string)=>cementWork.filter(record=>record.note.split(/\r?\n/).includes(marker));
+ const location=forMarker('[PDM:cement-transfer-priority]');
+ const vibration=forMarker('[PDM:cement-elevator-fft]');
+ if(location.length!==1||vibration.length!==1||location[0].id===vibration[0].id)return null;
+ return [location[0],vibration[0]];
+}
+
 export function completedProductionResponses(records:OpsRecord[],start:string,end:string,today:string){
  return records.flatMap(record=>{
   if(record.type!=='workorder'||record.status!=='완료'||record.planning?.productionImpact!==true)return [];

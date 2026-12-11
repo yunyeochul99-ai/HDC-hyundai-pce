@@ -156,7 +156,7 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
   {label:'안전조치 확인 필요',value:safetyCount,note:safety&&!safetyFailed?'전체 기간 · 선택 기간 불량 '+f(selected.length)+'건':'전체 기간',open:()=>navigation.onSafety()},
  ];
  return <section className={printLayout?'executive-summary executive-report':'executive-summary'} aria-label={title}>
-  <div className="card executive-kpis">
+  <div className="card maintenance-summary-kpis">
    <h2>{title}</h2><p>{start} ~ {end} · 한국시간{end===today?' · 당일 누계':''}</p>
    <div className="executive-kpi-grid">{metrics.map(metric=>{
     const content=<><span>{metric.label}</span><strong>{metric.value}</strong><small>{metric.note}</small></>;

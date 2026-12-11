@@ -7,11 +7,11 @@
 .executive-summary h2,.executive-summary h3{margin:0 0 8px}
 .executive-summary p{margin:6px 0 10px}
 .executive-summary .card{padding:16px;border:1px solid #c5d8d6;border-radius:10px;background:#fff}
-.executive-summary .executive-kpis{background:#eff8f4;border-color:#abcfc4}
+.executive-summary .maintenance-summary-kpis{display:block;background:#eff8f4;border-color:#abcfc4}
 .executive-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .executive-kpi{display:grid;align-content:start;gap:4px;min-width:0;padding:12px;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #c4dad5;border-radius:8px}
 button.executive-kpi:hover,button.executive-kpi:focus-visible{border-color:#20665b;background:#f9fffd}
-.executive-kpi strong{font-size:clamp(19px,2.4vw,26px);color:#124c48;overflow-wrap:anywhere}
+.executive-kpi strong{font-size:clamp(19px,2.4vw,26px);color:#124c48;word-break:keep-all;overflow-wrap:break-word}
 .executive-kpi small{color:#405862}
 .executive-priority{margin-top:8px;border-left:4px solid #a76019;background:#fff7e9}
 .executive-priority summary{padding:12px;cursor:pointer;color:#693b10;font-weight:700}
@@ -32,7 +32,7 @@ button.executive-kpi:hover,button.executive-kpi:focus-visible{border-color:#2066
  .executive-report :is(th,td){padding:5px}
  .executive-report h3{break-after:avoid}
  .executive-report .table-wrap{overflow:visible}
- .executive-kpis,.executive-report tr{break-inside:avoid}
+ .maintenance-summary-kpis,.executive-report tr{break-inside:avoid}
  .management-report .executive-detail{break-before:page}
  .executive-nav{display:none!important}
 }

@@ -2,7 +2,7 @@ import {HistoricalLossCard} from './PreventiveData';
 import {CementFftEarlyWarning} from './CementFftComparison';
 import {CostEvidence} from './CostEvidence';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {buildOperations,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
+import {buildOperations,cementImpactRelatedWork,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
 import {hasRecordedSafetyAction,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
 import './operations-board.css';
@@ -144,12 +144,19 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  </button>;
  const limit=3;
  const list=<T,>(values:T[])=>expanded?values:values.slice(0,limit);
- const linkedCementWarning=(marker:string)=>board.earlyWarnings.find(({record})=>
-  record.equipmentId==='USR-CEMENT-ELEVATOR'&&record.note.split(/\r?\n/).includes(marker));
- const transferWarning=linkedCementWarning('[PDM:cement-transfer-priority]');
- const fftWarning=linkedCementWarning('[PDM:cement-elevator-fft]');
- const relatedFftWarning=transferWarning?.record.dueDate&&transferWarning.record.dueDate===fftWarning?.record.dueDate
-  ?fftWarning:undefined;
+ const cementPair=cementImpactRelatedWork(records);
+ const pairIds=new Set(cementPair?.map(record=>record.id));
+ const cementImpact=cementPair&&impactReported.some(record=>pairIds.has(record.id))?cementPair:null;
+ const otherImpact=cementImpact?impactReported.filter(record=>!pairIds.has(record.id)):impactReported;
+ const impactIssues=otherImpact.length+(cementImpact?1:0);
+ const impactWork=otherImpact.length+(cementImpact?.length??0);
+ const transferWarning=board.earlyWarnings.find(({record})=>record.id===cementPair?.[0].id);
+ const relatedFftWarning=transferWarning?board.earlyWarnings.find(({record})=>record.id===cementPair?.[1].id):undefined;
+ const fftTrend=<CementFftEarlyWarning isOwner={isOwner} onMeasurements={()=>onGo('fft')} onDraft={onCementRepairDraft}/>;
+ const impactTask=(record:OpsRecord)=>task(record,<><b>진행 상태 · {record.status}</b>
+  {record.status!=='완료'&&<strong className="priority-pulse" style={{display:'block',padding:'6px 8px',margin:'6px 0 4px'}}>
+   다음에 할 일 · {workStep(record)==='승인된 작업의 현장 확인'?'현장에서 승인된 작업의 진행 가능 여부 확인':workStep(record)}
+  </strong>}</>);
  const earlyWarnings=board.earlyWarnings.filter(warning=>warning!==relatedFftWarning);
  const earlyWarningCount=earlyWarnings.length+board.unlinked.length;
  const visibleUnlinked=expanded?board.unlinked:board.unlinked.slice(0,Math.max(0,limit-earlyWarnings.length));
@@ -173,13 +180,16 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
    <h3 id="ob-production-now">생산 차질과 대응</h3>
    {stopped.length?stopped.map(record=>task(record,<><b>설비 정지 · 재가동 기록 없음</b><small>정지 {record.planning?.downtimeStartAt?.replace('T',' ')}</small><small>다음 확인 · 재가동 여부와 실제 시각</small></>))
     :<p className="ob-empty">재가동 미기록 0건</p>}
-   {impactReported.length>0&&<details className="ob-disclosure ob-impact-alert" open><summary>생산 영향 등록 {impactReported.length}건 · 현장 상태 확인</summary>
-    {impactReported.map(record=>task(record,<><b>현재 대응 · {record.status}</b>
-     <strong className="priority-pulse" style={{display:'block',padding:'6px 8px',margin:'6px 0 4px'}}>
-      다음에 할 일 · {workStep(record)==='승인된 작업의 현장 확인'?'현장에서 승인된 작업의 진행 가능 여부 확인':workStep(record)}
-     </strong></>))}
+   {impactIssues>0&&<details className="ob-disclosure ob-impact-alert" open={!cementImpact||undefined}>
+    <summary>{cementImpact?`생산 영향 ${impactIssues}건 · 관련 작업 ${impactWork}건`:`생산 영향 등록 ${impactIssues}건 · 현장 상태 확인`}</summary>
+    {cementImpact&&<section className="ob-cement-related">
+     <h4>시멘트 엘리베이터 · 이상음·반복 충격음</h4>
+     {cementImpact.map(impactTask)}
+     {fftTrend}
+    </section>}
+    {otherImpact.map(impactTask)}
    </details>}
-   {impactReported.some(record=>record.equipmentId==='USR-CEMENT-ELEVATOR')&&<CementFftEarlyWarning isOwner={isOwner} onMeasurements={()=>onGo('fft')} onDraft={onCementRepairDraft}/>}
+   {!cementImpact&&impactReported.some(record=>record.equipmentId==='USR-CEMENT-ELEVATOR')&&fftTrend}
    <div className="ob-history-shortcuts">
     <button type="button" className={'secondary ob-completed-responses'+(responses.length?' has-responses':'')} onClick={()=>openHistory('selected')}>
      <span>완료된 생산 차질 대응</span>{' '}
