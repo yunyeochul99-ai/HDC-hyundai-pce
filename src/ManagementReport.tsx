@@ -5,7 +5,7 @@ import type {FlowEvent} from './workflow';
 import {Fragment,useEffect,useState} from 'react';
 import {normalizePlan,workIntervalMinutes,type WorkPlan} from './maintenance';
 import './management-report.css';
-import {supabase} from './backend';
+import {supabase,validatedPhoto} from './backend';
 import {hasRecordedSafetyAction,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
 import {useExternalServiceSchedules} from './ExternalServiceSchedules';
 
@@ -37,10 +37,26 @@ const completionEvidenceAnchor=(file:string)=>'completion-evidence-'+encodeURICo
 const completionPhotoFollowupLabel='사진 보완 필요';
 const completionPhotoFollowupPrefix=completionPhotoFollowupLabel+' · ';
 const completionOriginals=supabase.storage.from('hdc-v2-completion-reports');
+const completionStagePhotos=supabase.storage.from('hdc-v2-completion-stage-photos');
 const completionMimeTypes:Record<string,string>={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
-async function completionOriginalKey(name:string){
+async function completionKey(name:string){
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(name.normalize('NFC')));
- return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')+'.'+name.split('.').at(-1)?.toLowerCase();
+ return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+async function completionOriginalKey(name:string){
+ return (await completionKey(name))+'.'+name.split('.').at(-1)?.toLowerCase();
+}
+function completionPhotoStages(lines:string[]){
+ const line=lines.find(line=>line.startsWith(completionPhotoFollowupPrefix));
+ return [...new Set(line?.slice(completionPhotoFollowupPrefix.length).split(',').map(stage=>stage.trim()).filter(Boolean))];
+}
+function saveCompletionFile(data:Blob,name:string){
+ const url=URL.createObjectURL(data);
+ const link=document.createElement('a');
+ link.href=url;
+ link.download=name;
+ link.click();
+ window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence[]|null;failed:boolean;isOwner:boolean}){
@@ -48,6 +64,32 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
  const [busy,setBusy]=useState(false);
  const [originals,setOriginals]=useState<Set<string>|null>(null);
  const [originalsFailed,setOriginalsFailed]=useState(false);
+ const [stagePhotos,setStagePhotos]=useState<Record<string,string[]>|null>(null);
+ const [stagePhotosFailed,setStagePhotosFailed]=useState(false);
+ const [uploadingStage,setUploadingStage]=useState('');
+ useEffect(()=>{
+  if(!rows)return;
+  let active=true;
+  setStagePhotos(null);
+  setStagePhotosFailed(false);
+  async function loadStagePhotos(){
+   const reports=(rows??[]).filter(row=>completionPhotoStages(row.result.split(/\r?\n/)).length);
+   const entries=await Promise.all(reports.map(async row=>{
+    const folder=await completionKey(row.source_file);
+    const {data,error}=await completionStagePhotos.list(folder,{limit:100});
+    if(error)throw error;
+    const stages=completionPhotoStages(row.result.split(/\r?\n/));
+    const uploaded=await Promise.all(stages.map(async stage=>{
+     const key=await completionKey(stage);
+     return data.some(file=>file.id&&file.name===key)?stage:null;
+    }));
+    return [row.source_file,uploaded.filter(stage=>stage!==null)] as const;
+   }));
+   if(active)setStagePhotos(Object.fromEntries(entries));
+  }
+  void loadStagePhotos().catch(()=>{if(active)setStagePhotosFailed(true);});
+  return ()=>{active=false;};
+ },[rows]);
  useEffect(()=>{
   if(!rows?.length)return;
   let active=true;
@@ -75,14 +117,41 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
   try{
    const {data,error}=await completionOriginals.download(await completionOriginalKey(name));
    if(error)throw error;
-   const url=URL.createObjectURL(data);
-   const link=document.createElement('a');
-   link.href=url;
-   link.download=name;
-   link.click();
-   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+   saveCompletionFile(data,name);
   }catch{
    setMessage(name+' · 원본이 등록되었는지와 다운로드 권한을 확인해 주세요.');
+  }
+ }
+ async function attachStagePhoto(name:string,stage:string,file:File){
+  setUploadingStage(stage);
+  setMessage('');
+  try{
+   const contentType=await validatedPhoto(file);
+   const folder=await completionKey(name);
+   const key=await completionKey(stage);
+   const {error}=await completionStagePhotos.upload(folder+'/'+key,file,{contentType,upsert:false});
+   if(error){
+    // Another session may have registered this stage, or a successful response may have been lost.
+    const {data}=await completionStagePhotos.list(folder,{search:key,limit:1});
+    if(!data?.some(file=>file.id&&file.name===key))throw error;
+   }
+   setStagePhotos(previous=>({...previous,[name]:[...new Set([...(previous?.[name]??[]),stage])]}));
+   setMessage(stage+' · 서버 사진 등록 확인');
+  }catch(error){
+   const reason=error&&typeof error==='object'&&'message' in error?String(error.message):'서버 등록 요청 실패';
+   setMessage(stage+' · '+reason);
+  }finally{
+   setUploadingStage('');
+  }
+ }
+ async function downloadStagePhoto(name:string,stage:string){
+  try{
+   const {data,error}=await completionStagePhotos.download((await completionKey(name))+'/'+(await completionKey(stage)));
+   if(error)throw error;
+   const extension=data.type==='image/png'?'png':data.type==='image/webp'?'webp':'jpg';
+   saveCompletionFile(data,stage+'.'+extension);
+  }catch{
+   setMessage(stage+' · 등록 사진을 다운로드하지 못했습니다.');
   }
  }
  async function uploadOriginals(files:File[]){
@@ -126,16 +195,17 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
   {failed?<p role="alert">완료보고서 기록을 조회하지 못했습니다.</p>:rows===null?<p role="status">완료보고서 조회 중…</p>:rows.length?<>
    {rows.map(row=>{
     const resultLines=row.result.split(/\r?\n/);
-    const photoFollowup=resultLines.find(line=>line.startsWith(completionPhotoFollowupPrefix))
-     ?.slice(completionPhotoFollowupPrefix.length).trim();
-    const result=photoFollowup
+    const stages=completionPhotoStages(resultLines);
+    const uploaded=stagePhotos?.[row.source_file]??[];
+    const pending=stages.filter(stage=>!uploaded.includes(stage));
+    const result=stages.length
      ?resultLines.filter(line=>!line.startsWith(completionPhotoFollowupPrefix)).join('\n').trim()
      :row.result;
     return <details key={row.source_file} id={completionEvidenceAnchor(row.source_file)} className="dashboard-disclosure">
     <summary>
      {row.completed_on} · {row.equipment_name} · {row.title}
-     {photoFollowup&&<span className="completion-photo-followup">
-      <strong>{completionPhotoFollowupLabel}</strong> · {photoFollowup}
+     {!!pending.length&&<span className="completion-photo-followup">
+      <strong>{completionPhotoFollowupLabel}</strong> · {pending.join(', ')}
      </span>}
     </summary>
     {result&&<p>{result}</p>}
@@ -148,6 +218,24 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
       <button type="button" className="text-btn" onClick={()=>void downloadOriginal(row.source_file)}>{row.source_file}</button>:
       <>{row.source_file} · {originals===null?'등록 상태 확인 중':'서버 미등록'}</>}</dd>
     </dl>
+    {!!stages.length&&<section aria-label="작업 단계별 보완 사진">
+     <h3>작업 단계별 보완 사진</h3>
+     {stagePhotosFailed?<p role="alert">사진 등록 상태를 확인하지 못했습니다. 최신 서버 기록을 다시 조회해 주세요.</p>:
+      stagePhotos===null?<p role="status">사진 등록 상태 확인 중…</p>:
+      <ul>{stages.map(stage=><li key={stage}>
+       {uploaded.includes(stage)?<><span>{stage} · 등록 완료 </span>
+        <button type="button" className="text-btn" onClick={()=>void downloadStagePhoto(row.source_file,stage)}>사진 다운로드</button></>:
+        isOwner?<label>{stage} 사진 첨부
+         <input type="file" accept="image/jpeg,image/png,image/webp" disabled={!!uploadingStage}
+          onChange={event=>{
+           const file=event.currentTarget.files?.[0];
+           event.currentTarget.value='';
+           if(file)void attachStagePhoto(row.source_file,stage,file);
+          }}/>
+        </label>:<span>{stage} · 사진 보완 필요</span>}
+      </li>)}</ul>}
+     {uploadingStage&&<p role="status">{uploadingStage} · 사진 저장 중…</p>}
+    </section>}
    </details>;
    })}
   </>:<p>등록된 보완 기록이 없습니다.</p>}

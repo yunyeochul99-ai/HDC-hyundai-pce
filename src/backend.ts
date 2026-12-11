@@ -102,7 +102,7 @@ async function signedInUser() {
   return data.user;
 }
 
-async function validatedPhoto(file: File) {
+export async function validatedPhoto(file: File) {
   if (!file.size || file.size > MAX_PHOTO_SIZE) throw { code: 'PT400', message: '사진은 파일당 5MB 이하로 선택하세요.' } satisfies BackendError;
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const starts = (values: number[], offset = 0) => values.every((value, index) => bytes[index + offset] === value);
