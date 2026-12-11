@@ -4,7 +4,7 @@ import {waitingBaseline,waitingResult} from './bottleneck-review.ts';
 import type {WorkPlan} from './maintenance';
 
 export type Horizon='week'|'month'|'year'|'nextYear';
-export type OpsRecord={id:string;type:string;equipmentId:string;equipmentName:string;title:string;status:string;priority:string;assignee:string;date:string;dueDate:string;note:string;sourceInspectionId?:string;preventivePlanId?:string;items:{result:string}[];planning?:WorkPlan};
+export type OpsRecord={id:string;type:string;equipmentId:string;equipmentName:string;title:string;status:string;priority:string;assignee:string;date:string;dueDate:string;note:string;sourceInspectionId?:string;preventivePlanId?:string;items:{name?:string;result:string}[];planning?:WorkPlan};
 export type OpsPlan={id:string;label:string;equipment:string;equipmentId?:string;due:string;issues:string[];activeIds:string[];source:'예방정비'|'법정 검사';interval?:number|null;unit?:'days'|'months';baseline?:string};
 const dayMs=86400000;
 const fmt=(d:Date)=>d.toISOString().slice(0,10);
@@ -24,6 +24,27 @@ export function cementImpactRelatedWork(records:OpsRecord[]):[OpsRecord,OpsRecor
  const vibration=forMarker('[PDM:cement-elevator-fft]');
  if(location.length!==1||vibration.length!==1||location[0].id===vibration[0].id)return null;
  return [location[0],vibration[0]];
+}
+
+const cementFollowUpSteps=[
+ {name:'카메라·진동 로거 시각 동기화',label:'카메라·로거 시각 맞추기'},
+ {name:'현장 영상·FFT 동시 기록',label:'영상·FFT 동시 기록'},
+ {name:'‘딱딱’ 충격음과 진동 피크 대조',label:'충격음·진동 피크 대조'},
+];
+const confirmedChecklistResults=new Set(['양호','불량','해당없음']);
+
+export function cementFollowUpProgress(items:OpsRecord['items']){
+ const steps=cementFollowUpSteps.map(step=>{
+  const saved=items.filter(item=>item.name===step.name);
+  return {...step,confirmed:saved.some(item=>confirmedChecklistResults.has(item.result)),
+   defect:saved.some(item=>item.result==='불량')};
+ });
+ return {
+  steps,
+  confirmed:steps.filter(step=>step.confirmed).length,
+  defects:steps.filter(step=>step.defect).length,
+  next:steps.find(step=>!step.confirmed),
+ };
 }
 
 export function completedProductionResponses(records:OpsRecord[],start:string,end:string,today:string){
