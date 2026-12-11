@@ -20,7 +20,9 @@ const fireSafetyItem = {
 };
 
 const actionPhotoStages = [['beforePhotoId','조치 전 사진 1'],['secondBeforePhotoId','조치 전 사진 2'],['afterPhotoId','조치 후 사진'],['referencePhotoId','참고 사진']] as const;
-type ActionPhotoStage = typeof actionPhotoStages[number][0];
+const inspectionPhotoStages = [['inspectionPhotoId','점검 증빙 사진 1'],['secondInspectionPhotoId','점검 증빙 사진 2']] as const;
+const photoStages = [...actionPhotoStages,...inspectionPhotoStages] as const;
+type ActionPhotoStage = typeof photoStages[number][0];
 type PendingActionPhotos = Record<string, Partial<Record<ActionPhotoStage,File>>>;
 
 function PendingActionPhoto({file,label}:{file:File;label:string}){
@@ -128,7 +130,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
   try {
    const items=[...record.items];
    for(const [index,item] of items.entries()){
-    for(const [stage,label] of actionPhotoStages){
+    for(const [stage,label] of photoStages){
      const selected=pendingPhotos[item.id]?.[stage];
      if(!selected)continue;
      const photo=await preparePhoto(selected);
@@ -171,7 +173,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
    items: [...current.items, {id:crypto.randomUUID(), ...definition, result:'미점검', note:'', custom:true}]
   } : current);
  }
- function removeItem(itemId:string){if(!record||saving)return;for(const [stage] of actionPhotoStages)setActionPhoto(itemId,stage);setRecord({...record,items:record.items.filter(item=>item.id!==itemId)});}
+ function removeItem(itemId:string){if(!record||saving)return;for(const [stage] of photoStages)setActionPhoto(itemId,stage);setRecord({...record,items:record.items.filter(item=>item.id!==itemId)});}
  type NumberedItem = {item:SafetyItem;index:number;displayResult:SafetyResult};
  const savedResults=new Map(saved?.items.map(item=>[item.id,item.result]));
  const numberedItems: NumberedItem[]=(record?.items??[]).flatMap((item,index)=>
@@ -195,10 +197,14 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
     {action.person&&<p>조치 담당자 · {action.person}</p>}
     {action.description&&<p>안전조치 내용 · {action.description}</p>}
    </>}
-   <div className="safety-fields" style={{marginBottom:0}}>
-    {actionPhotoStages.map(([stage,label])=>{
+   {renderPhotoFields(item,actionPhotoStages)}
+  </div>;
+ }
+ function renderPhotoFields(item:SafetyItem,stages:ReadonlyArray<readonly [ActionPhotoStage,string]>){
+  return <div className="safety-fields" style={{marginBottom:0}}>
+    {stages.map(([stage,label])=>{
      const pending=pendingPhotos[item.id]?.[stage];
-     const photoId=action[stage];
+     const photoId=item.action?.[stage];
      return <div key={stage} style={{display:'grid',alignContent:'start',justifyItems:'start',gap:6,minWidth:0}}>
       {mode==='edit'?<label>{label}
        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={e=>{
@@ -212,14 +218,21 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
        :mode==='view'&&<p>첨부 없음</p>}
       {mode==='edit'&&(pending||photoId)&&<button type="button" className="text-btn" disabled={saving} onClick={()=>{
        if(pending)setActionPhoto(item.id,stage);
-       else patchAction({[stage]:undefined});
+       else if(item.action)patchItem(item.id,{action:{...item.action,[stage]:undefined}});
       }}>{label} {pending?'선택 취소':'첨부 해제'}</button>}
      </div>;
     })}
-   </div>
+   </div>;
+ }
+ function renderInspectionPhotos(item:SafetyItem){
+  const hasPhotos=inspectionPhotoStages.some(([stage])=>item.action?.[stage]||pendingPhotos[item.id]?.[stage]);
+  if(!hasPhotos&&(mode==='view'||item.result!=='양호'))return null;
+  return <div className="safety-item-note">
+   <b>점검 증빙 사진{mode==='edit'?' (선택)':''}</b>
+   {renderPhotoFields(item,inspectionPhotoStages)}
   </div>;
  }
- const renderItem=({item,index}:NumberedItem)=><article className={'safety-check-row '+(item.result==='불량'?'is-issue':'')} key={item.id}><div className="safety-check-heading"><span>{String(index+1).padStart(2,'0')}</span><div className="safety-item-definition">{mode==='edit'?<><label>점검 항목<input maxLength={160} value={item.name} onChange={e=>patchItem(item.id,{name:e.target.value})}/></label><label>확인 기준{item.standard.includes(fireSafetyLawUrl)?<textarea rows={4} maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>:<input maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>}</label></>:<><b>{item.name}</b><small>{item.standard}</small></>}</div></div><div className="safety-result-buttons" role="group" aria-label={item.name+' 결과'}>{resultLabels.map(result=><button type="button" key={result} disabled={mode==='view'} aria-pressed={item.result===result} className={(item.result===result?'chosen ':'')+(result==='불량'?'bad':'')} onClick={()=>patchItem(item.id,{result})}>{result}</button>)}</div>{mode==='edit'&&<div className="safety-item-note"><label>{item.result==='불량'?'불량 내용·임시조치 (필수)':'점검 메모'}<input maxLength={500} placeholder={item.result==='불량'?'확인한 위험과 임시조치를 기록하세요':'필요한 경우 메모'} value={item.note} onChange={e=>patchItem(item.id,{note:e.target.value})}/></label>{item.custom&&<button type="button" className="text-btn danger-text" onClick={()=>removeItem(item.id)}>추가 항목 삭제</button>}</div>}{mode==='view'&&item.note&&<p className="safety-saved-note">점검 메모: {item.note}</p>}{item.result==='불량'&&renderSafetyAction(item)}</article>;
+ const renderItem=({item,index}:NumberedItem)=><article className={'safety-check-row '+(item.result==='불량'?'is-issue':'')} key={item.id}><div className="safety-check-heading"><span>{String(index+1).padStart(2,'0')}</span><div className="safety-item-definition">{mode==='edit'?<><label>점검 항목<input maxLength={160} value={item.name} onChange={e=>patchItem(item.id,{name:e.target.value})}/></label><label>확인 기준{item.standard.includes(fireSafetyLawUrl)?<textarea rows={4} maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>:<input maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>}</label></>:<><b>{item.name}</b><small>{item.standard}</small></>}</div></div><div className="safety-result-buttons" role="group" aria-label={item.name+' 결과'}>{resultLabels.map(result=><button type="button" key={result} disabled={mode==='view'} aria-pressed={item.result===result} className={(item.result===result?'chosen ':'')+(result==='불량'?'bad':'')} onClick={()=>patchItem(item.id,{result})}>{result}</button>)}</div>{mode==='edit'&&<div className="safety-item-note"><label>{item.result==='불량'?'불량 내용·임시조치 (필수)':'점검 메모'}<input maxLength={500} placeholder={item.result==='불량'?'확인한 위험과 임시조치를 기록하세요':'필요한 경우 메모'} value={item.note} onChange={e=>patchItem(item.id,{note:e.target.value})}/></label>{item.custom&&<button type="button" className="text-btn danger-text" onClick={()=>removeItem(item.id)}>추가 항목 삭제</button>}</div>}{mode==='view'&&item.note&&<p className="safety-saved-note">점검 메모: {item.note}</p>}{renderInspectionPhotos(item)}{item.result==='불량'&&renderSafetyAction(item)}</article>;
  const canPrint=!!saved&&!dirty;
  return <DashboardDisclosure label="일·주·월 안전점검 기록" open><section className="safety-inspection-root">
   <div className="safety-screen">
