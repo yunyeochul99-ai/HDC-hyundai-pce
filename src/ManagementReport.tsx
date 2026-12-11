@@ -34,11 +34,62 @@ function useCompletionReportEvidence(refresh:number){
  return {rows,failed};
 }
 const completionEvidenceAnchor=(file:string)=>'completion-evidence-'+encodeURIComponent(file);
-function CompletionReportEvidence({rows,failed}:{rows:CompletionEvidence[]|null;failed:boolean}){
+const completionOriginals=supabase.storage.from('hdc-v2-completion-reports');
+const completionMimeTypes:Record<string,string>={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+async function completionOriginalKey(name:string){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(name.normalize('NFC')));
+ return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')+'.'+name.split('.').at(-1)?.toLowerCase();
+}
+
+function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence[]|null;failed:boolean;isOwner:boolean}){
+ const [message,setMessage]=useState('');
+ const [busy,setBusy]=useState(false);
+ async function downloadOriginal(name:string){
+  setMessage('');
+  try{
+   const {data,error}=await completionOriginals.createSignedUrl(await completionOriginalKey(name),60,{download:name});
+   if(error)throw error;
+   const link=document.createElement('a');
+   link.href=data.signedUrl;
+   link.click();
+  }catch{
+   setMessage(name+' · 원본이 등록되었는지와 다운로드 권한을 확인해 주세요.');
+  }
+ }
+ async function uploadOriginals(files:File[]){
+  setBusy(true);
+  const results:string[]=[];
+  for(const file of files){
+   const row=rows?.find(row=>row.source_file.normalize('NFC')===file.name.normalize('NFC'));
+   const mime=completionMimeTypes[file.name.split('.').at(-1)?.toLowerCase()??''];
+   if(!row||!mime||file.size>20*1024*1024){
+    results.push(file.name+' · 등록된 보고서 파일명 및 PDF·XLSX 20MB 이하 여부 확인');
+    continue;
+   }
+   try{
+    const {error}=await completionOriginals.upload(await completionOriginalKey(row.source_file),file,{contentType:mime,upsert:false});
+    if(error)throw error;
+    results.push(file.name+' · 원본 등록 완료');
+   }catch{
+    results.push(file.name+' · 원본 등록 실패 또는 이미 등록됨');
+   }
+  }
+  setMessage(results.join('\n'));
+  setBusy(false);
+ }
  const dateTime=(value:string)=>value.slice(0,16).replace('T',' ');
  return <section className="card" aria-label="완료보고서 보완 기록">
   <h2>완료보고서 보완 기록 {rows&&<span className="number-pill">{rows.length}건</span>}</h2>
   <p className="footnote">원본 보고서에서 확인한 작업입니다. 완료일과 정비비를 실적에 반영합니다. 동일한 운영 완료 기록이 있으면 운영 기록을 우선합니다.</p>
+  {isOwner&&!!rows?.length&&<label>완료보고서 원본 등록
+   <input type="file" accept=".pdf,.xlsx" multiple disabled={busy} onChange={event=>{
+    const files=Array.from(event.currentTarget.files??[]);
+    event.currentTarget.value='';
+    if(files.length)void uploadOriginals(files);
+   }}/>
+  </label>}
+  {busy&&<p role="status">완료보고서 원본 등록 중…</p>}
+  {message&&<p role="status" className="pre-line">{message}</p>}
   {failed?<p role="alert">완료보고서 기록을 조회하지 못했습니다.</p>:rows===null?<p role="status">완료보고서 조회 중…</p>:rows.length?<>
    {rows.map(row=><details key={row.source_file} id={completionEvidenceAnchor(row.source_file)} className="dashboard-disclosure">
     <summary>{row.completed_on} · {row.equipment_name} · {row.title}</summary>
@@ -48,7 +99,7 @@ function CompletionReportEvidence({rows,failed}:{rows:CompletionEvidence[]|null;
      <dt>작업 시각(한국시간)</dt><dd>{row.actual_start&&row.actual_end?dateTime(row.actual_start)+' ~ '+dateTime(row.actual_end):'원본 미기재'}</dd>
      <dt>보고서 기재 작업시간</dt><dd>{row.reported_minutes===null?'미확인':row.reported_minutes+'분'}</dd>
      <dt>보고서 정비비</dt><dd>{row.actual_cost===null?'미기재':new Intl.NumberFormat('ko-KR').format(row.actual_cost)+'원'}</dd>
-     <dt>원본 파일</dt><dd>{row.source_file}</dd>
+     <dt>원본 파일</dt><dd><button type="button" className="text-btn" onClick={()=>void downloadOriginal(row.source_file)}>{row.source_file}</button></dd>
     </dl>
    </details>)}
   </>:<p>등록된 보완 기록이 없습니다.</p>}
@@ -215,7 +266,7 @@ export function DashboardManagementSummary({records,plans,activeIds,today,naviga
   completed={completed} evidenceRows={rows} evidenceFailed={failed} navigation={navigation} refresh={refresh} productionIssues={productionIssues}/>;
 }
 
-export default function ManagementReport({workflow,activeIds,records,onRefresh,onOpenRecord,navigation}:{workflow:FlowEvent[];activeIds:Set<string>;records:ReportRecord[];onRefresh:()=>void;onOpenRecord:(id:string)=>void;navigation:SummaryNavigation}){
+export default function ManagementReport({workflow,activeIds,records,onRefresh,onOpenRecord,navigation,isOwner}:{isOwner:boolean;workflow:FlowEvent[];activeIds:Set<string>;records:ReportRecord[];onRefresh:()=>void;onOpenRecord:(id:string)=>void;navigation:SummaryNavigation}){
  const [period,setPeriod]=useState<Period>('월별');const [anchor,setAnchor]=useState(now());
  const [expandedEquipment,setExpandedEquipment]=useState<string>();
  const [evidenceRefresh,setEvidenceRefresh]=useState(0);
@@ -275,7 +326,7 @@ export default function ManagementReport({workflow,activeIds,records,onRefresh,o
     </button>)}
   </td></tr>}
  </Fragment>;
-})}</tbody></table></div>:<p>이 기간에 저장된 실적이 없습니다.</p>}<div className="report-source">점검·접수는 기록일, 계획은 계획일, 완료는 운영 실제 종료일 또는 원본 완료보고서 완료일 기준입니다. 중복은 한 번만 집계합니다. 현재 저장된 상태를 집계하며 과거 시점의 승인·진행 상태를 복원하지 않습니다. 보관 삭제·기기 임시 저장·과거 원장 자료는 제외합니다. 작업시간은 생산 손실시간과 다르며 실제 생산량 손실을 추정하지 않습니다. 기록 수정 시 재조회하면 보고서에 반영됩니다.</div></section><CompletionReportEvidence rows={evidenceRows} failed={evidenceFailed}/><WorkflowKpi events={workflow} start={start} end={end} activeIds={activeIds}/><section className="card"><DashboardDisclosure label={(period==='연도별'?'월별':'일자별')+' 실적'}><div className="table-wrap"><table><thead><tr><th>기간</th><th>점검</th><th>완료</th><th>등록 실제 비용(원)</th></tr></thead>{[...rowsByMonth].map(([month,rows])=>{
+})}</tbody></table></div>:<p>이 기간에 저장된 실적이 없습니다.</p>}<div className="report-source">점검·접수는 기록일, 계획은 계획일, 완료는 운영 실제 종료일 또는 원본 완료보고서 완료일 기준입니다. 중복은 한 번만 집계합니다. 현재 저장된 상태를 집계하며 과거 시점의 승인·진행 상태를 복원하지 않습니다. 보관 삭제·기기 임시 저장·과거 원장 자료는 제외합니다. 작업시간은 생산 손실시간과 다르며 실제 생산량 손실을 추정하지 않습니다. 기록 수정 시 재조회하면 보고서에 반영됩니다.</div></section><CompletionReportEvidence rows={evidenceRows} failed={evidenceFailed} isOwner={isOwner}/><WorkflowKpi events={workflow} start={start} end={end} activeIds={activeIds}/><section className="card"><DashboardDisclosure label={(period==='연도별'?'월별':'일자별')+' 실적'}><div className="table-wrap"><table><thead><tr><th>기간</th><th>점검</th><th>완료</th><th>등록 실제 비용(원)</th></tr></thead>{[...rowsByMonth].map(([month,rows])=>{
  const subtotal=rows.reduce((sum,[,row])=>({
   checks:sum.checks+row.checks,done:sum.done+row.done,cost:sum.cost+row.cost,
  }),{checks:0,done:0,cost:0});
