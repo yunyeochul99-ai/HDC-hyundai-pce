@@ -283,3 +283,6 @@ button.executive-row:disabled{cursor:default}
   .priority-pulse { animation: maintenance-priority-pulse 2.4s ease-in-out infinite; }
   .priority-pulse:hover, .priority-pulse:focus-within { animation-play-state: paused; }
 }
+
+.saved-production-impact{display:inline-block;margin-top:7px;padding:4px 9px;border:1px solid #c9d5dd;border-radius:6px;background:#f2f6f8;color:#243e50;font-size:13px;font-weight:600}
+.saved-production-impact.has-impact{border-color:#da8a84;background:#fff0ef;color:#a0221a}
