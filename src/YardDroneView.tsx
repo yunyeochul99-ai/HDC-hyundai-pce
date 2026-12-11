@@ -3,7 +3,7 @@ import {supabase} from './backend';
 
 const BUCKET='hdc-v2-yard-3d';
 const views={
- drone:{file:'yard-view-20261207-v1.html.gz',bytes:26569493,htmlBytes:56195155,sha256:'394b291846681d0ab7802eb9699792c906933b770e3424979a19f99c74ac88d4',title:'위성사진 기준 공장·야적장 3D'},
+ drone:{file:'yard-drone-surrounding-v1.html.gz',bytes:27695559,htmlBytes:57000107,sha256:'9504a874a74114e98a73d4cd73862cd4445fb4e211698f6031e72addf408cdf0',title:'위성사진 기준 공장·야적장 3D'},
  years:{file:'yard-ngii-orthophoto-v1.html.gz',bytes:5290130,htmlBytes:6888244,sha256:'bcaf8c5ac82bcda0ae5aca4278c68ba311d455a2844ba7384c9cfaedeb84eeda',title:'여주공장 연도별 정사영상·주변 지형'},
 } as const;
 type YardView=keyof typeof views;
@@ -54,7 +54,7 @@ export default function YardDroneView(){
    </>}
    {(url||busy)&&<button type="button" className="secondary" onClick={close}>3D 닫기</button>}
   </div>
-  {!url&&!busy&&<p className="layout-aerial-note">공장·야적장 3D 약 27MB · 연도별 국토지리정보원 정사영상과 2025년 공개 DEM 약 5.3MB</p>}
+  {!url&&!busy&&<p className="layout-aerial-note">공장·야적장 3D 및 주변 지형 약 28MB · 연도별 국토지리정보원 정사영상과 2025년 공개 DEM 약 5.3MB</p>}
   {busy&&<p role="status">3D 자료를 불러오는 중입니다…</p>}
   {error&&<p role="alert">{error}</p>}
   {url&&<iframe title={views[kind].title} sandbox="allow-scripts" referrerPolicy="no-referrer" src={url} style={{width:'100%',height:'clamp(520px,78vh,940px)',border:0,borderRadius:12,marginTop:10}}/>}
