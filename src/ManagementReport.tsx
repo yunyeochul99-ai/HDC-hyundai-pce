@@ -44,6 +44,30 @@ async function completionOriginalKey(name:string){
 function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence[]|null;failed:boolean;isOwner:boolean}){
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
+ const [originals,setOriginals]=useState<Set<string>|null>(null);
+ const [originalsFailed,setOriginalsFailed]=useState(false);
+ useEffect(()=>{
+  if(!rows?.length)return;
+  let active=true;
+  async function loadOriginals(){
+   try{
+    const entries=await Promise.all((rows??[]).map(async row=>{
+     const key=await completionOriginalKey(row.source_file);
+     const {data,error}=await completionOriginals.list('',{search:key,limit:1});
+     if(error)throw error;
+     return data.some(file=>file.name===key)?row.source_file:null;
+    }));
+    if(active){
+     setOriginals(new Set(entries.filter(name=>name!==null)));
+     setOriginalsFailed(false);
+    }
+   }catch{
+    if(active)setOriginalsFailed(true);
+   }
+  }
+  void loadOriginals();
+  return ()=>{active=false;};
+ },[rows]);
  async function downloadOriginal(name:string){
   setMessage('');
   try{
@@ -69,9 +93,11 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
    try{
     const {error}=await completionOriginals.upload(await completionOriginalKey(row.source_file),file,{contentType:mime,upsert:false});
     if(error)throw error;
+    setOriginals(previous=>new Set([...(previous??[]),row.source_file]));
     results.push(file.name+' · 원본 등록 완료');
-   }catch{
-    results.push(file.name+' · 원본 등록 실패 또는 이미 등록됨');
+   }catch(error){
+    const reason=error instanceof Error?error.message:'서버 등록 요청 실패';
+    results.push(file.name+' · '+reason);
    }
   }
   setMessage(results.join('\n'));
@@ -81,6 +107,8 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
  return <section className="card" aria-label="완료보고서 보완 기록">
   <h2>완료보고서 보완 기록 {rows&&<span className="number-pill">{rows.length}건</span>}</h2>
   <p className="footnote">원본 보고서에서 확인한 작업입니다. 완료일과 정비비를 실적에 반영합니다. 동일한 운영 완료 기록이 있으면 운영 기록을 우선합니다.</p>
+  {!!rows?.length&&<p role="status">{originalsFailed?'서버 원본 상태 조회 실패':
+   originals===null?'서버 원본 등록 상태 확인 중…':`서버 원본 등록 ${originals.size}/${rows.length}건`}</p>}
   {isOwner&&!!rows?.length&&<label>완료보고서 원본 등록
    <input type="file" accept=".pdf,.xlsx" multiple disabled={busy} onChange={event=>{
     const files=Array.from(event.currentTarget.files??[]);
@@ -99,7 +127,9 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
      <dt>작업 시각(한국시간)</dt><dd>{row.actual_start&&row.actual_end?dateTime(row.actual_start)+' ~ '+dateTime(row.actual_end):'원본 미기재'}</dd>
      <dt>보고서 기재 작업시간</dt><dd>{row.reported_minutes===null?'미확인':row.reported_minutes+'분'}</dd>
      <dt>보고서 정비비</dt><dd>{row.actual_cost===null?'미기재':new Intl.NumberFormat('ko-KR').format(row.actual_cost)+'원'}</dd>
-     <dt>원본 파일</dt><dd><button type="button" className="text-btn" onClick={()=>void downloadOriginal(row.source_file)}>{row.source_file}</button></dd>
+     <dt>원본 파일</dt><dd>{originals?.has(row.source_file)||originalsFailed?
+      <button type="button" className="text-btn" onClick={()=>void downloadOriginal(row.source_file)}>{row.source_file}</button>:
+      <>{row.source_file} · {originals===null?'등록 상태 확인 중':'서버 미등록'}</>}</dd>
     </dl>
    </details>)}
   </>:<p>등록된 보완 기록이 없습니다.</p>}
