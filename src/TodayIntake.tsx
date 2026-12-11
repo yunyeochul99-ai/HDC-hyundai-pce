@@ -1,3 +1,4 @@
+import {intakeMemo} from './intake-method';
 import {useState} from 'react';
 import {validWorkTimestamp} from './maintenance';
 import type {InspectionRequest} from './inspection-hub';
@@ -11,9 +12,9 @@ const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'});
 const timeFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const day=(value:string)=>dayFormat.format(new Date(value));
 
-export default function TodayIntake({requests,work,workflow,search,equipmentName,memberName,onOpen}:{
+export default function TodayIntake({requests,work,workflow,search,equipmentName,memberName,onOpen,onOpenRequest}:{
  requests:InspectionRequest[];work:IntakeWork[];workflow:FlowEvent[];search:string;
- equipmentName:(id:string)=>string;memberName:(id:string)=>string;onOpen:(id:string)=>void;
+ equipmentName:(id:string)=>string;memberName:(id:string)=>string;onOpen:(id:string)=>void;onOpenRequest:(id:string)=>void;
 }){
  const today=day(new Date().toISOString());
  const [selectedDate,setSelectedDate]=useState('');
@@ -32,7 +33,7 @@ export default function TodayIntake({requests,work,workflow,search,equipmentName
  const actualEnd=(r:IntakeWork)=>r.planning?.actualEndAt||'';
  const entries:Entry[]=[
   ...requests.filter(r=>!r.archived).map<Entry>(r=>({
-   id:r.id,at:r.created_at,end:r.completed_at??undefined,endLabel:'점검 완료',label:'점검 요청',title:`${equipmentName(r.equipment_id)} · ${r.symptom}`,
+   id:r.id,at:r.created_at,end:r.completed_at??undefined,endLabel:'점검 완료',label:'점검 요청',title:`${equipmentName(r.equipment_id)} · ${intakeMemo(r.symptom)}`,
    assignee:memberName(r.assignee_id),status:r.completed_at?'점검 완료':'점검 대기',
    detailId:r.completed_at?r.inspection_id??undefined:undefined,
   })),
@@ -74,7 +75,9 @@ export default function TodayIntake({requests,work,workflow,search,equipmentName
     <div>
      <div className="today-intake-title"><b>{r.title}</b><span className={`today-intake-status ${r.status==='접수'?'pending awaiting-intake':r.status.endsWith('완료')?'complete':'pending'}`}>현재 {r.status}</span></div>
      <small>{[received(r)?'접수 '+displayTime(r.at):'',completed(r)?r.endLabel+' '+displayTime(r.end!):'',r.label,r.assignee?'담당 '+r.assignee:''].filter(Boolean).join(' · ')}</small>
+     {r.status==='점검 대기'&&<p className="today-intake-next"><strong>다음 담당 · {r.assignee||'지정 담당자 확인 필요'}</strong><br/>시설팀 일일점검 요청에서 담당 점검을 시작하고 결과를 등록합니다.</p>}
     </div>
+    {r.status==='점검 대기'&&<button type="button" className="secondary" onClick={()=>onOpenRequest(r.id)}>점검 요청 열기</button>}
     {r.detailId&&<button type="button" className="secondary" onClick={()=>onOpen(r.detailId!)}>기록 보기</button>}
    </div>):<p>선택한 날짜와 조건에 해당하는 기록이 없습니다.</p>}
   </div>
