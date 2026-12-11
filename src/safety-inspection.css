@@ -11,6 +11,13 @@
 .safety-cadence-tabs button{display:flex;align-items:center;gap:10px;min-height:41px;padding:9px 15px;border:1px solid #dce5e8;border-radius:7px;background:white;color:#536878;font-size:12px;font-weight:650}
 .safety-cadence-tabs button.active{border-color:#84bd9b;background:#eef7f0;color:#17623f}
 .safety-cadence-tabs span{display:grid;place-items:center;min-width:21px;height:20px;padding:0 5px;border-radius:20px;background:#f1f4f5;color:#536878;font-size:10px}
+.safety-cadence-tabs .safety-completion-count{height:auto;padding:2px 6px;color:#243e50;font-size:15px;font-weight:750}
+.safety-action-register{padding:16px;border-left:4px solid #a73a23}
+.safety-action-register h2{margin:0 0 10px;color:#193345;font-size:18px}
+.safety-action-register ul{list-style:none;margin:12px 0 0;padding:0}
+.safety-action-register li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #dce5e8}
+.safety-action-register label,.safety-dictation{display:flex;align-items:center;gap:8px}
+.safety-dictation button{min-height:36px}
 .safety-workspace{display:grid;grid-template-columns:minmax(245px,310px) minmax(0,1fr);align-items:start;gap:15px}
 .safety-record-list,.safety-form{min-width:0;padding:18px}
 .safety-record-list .card-heading{align-items:center;margin:0 0 12px}
