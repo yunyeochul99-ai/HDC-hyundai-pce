@@ -183,6 +183,7 @@ export default function Workspace({userName,userId,onSignOut,onOpenAdmin,onOpenA
  const exportLock=useRef(false);
  const [reportPreview,setReportPreview]=useState(false);
  const [evidenceField,setEvidenceField]=useState<'actualCost'|'downtimeStartAt'|'downtimeEndAt'|'approvalNote'>();
+ const [inspectionRequestFocus,setInspectionRequestFocus]=useState<{id:string}|null>(null);
  const [inspectionEntry,setInspectionEntry]=useState<'오늘 예방점검'|'이상 접수'>('오늘 예방점검');
  const [interviewIssueId,setInterviewIssueId]=useState<string>();
  const [hub,setHub]=useState<InspectionHubState>(emptyInspectionHub);
@@ -345,7 +346,7 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
  {tab==='inspection'&&<TodayIntake requests={hub.requests} work={ops} workflow={workflow} search={search}
   equipmentName={id=>allCatalog.equipment.find(e=>e.id===id)?.name||id}
   memberName={id=>hub.members.find(m=>m.id===id)?.name||''}
-  onOpen={openInspectionRecord}/>}
+  onOpen={openInspectionRecord} onOpenRequest={id=>setInspectionRequestFocus({id})}/>}
  {transferStatus&&<SaveStatus status={transferStatus} onView={transferStatus.phase==='saved'&&lastSaved?.id===transferStatus.recordId?()=>setDetail({kind:'record',record:lastSaved}):undefined}/>}{tab!=='overview'&&tab!=='fft'&&<section className={"manager-signal"+(!["statutory","tbm","cbm","report","sources","procedure","training"].includes(tab)&&(savedDefectRows.length||late.length||highPriorityWork.length)?" priority-pulse":"")} aria-label="저장된 업무 기록 분석 요약"><div><span>저장된 업무 기록 기준 · {title}</span><strong>{managerNext}</strong><small>불량 포함 점검 {savedDefectRows.length}건 · 기한 경과 {late.length}건 · 긴급·높음 미완료 {highPriorityWork.length}건 · 미완료 전체 {active.length}건</small></div></section>}
  {lastChecked&&(tab!=='overview'||pending.length>0)&&<div className="storage-hint"><span>서버 조회 기록 {records.length}건</span>{pending.length>0&&<span className="has-pending">기기 임시 저장 {pending.length}건 · 서버 미전송</span>}<small>새로 작성한 내용은 ‘서버에 저장’ 후 등록됩니다.</small></div>}
  {pending.length>0&&<div className="queue-banner"><Icon name="clock"/><span>기기 임시 저장 {pending.length}건 · 현재 변경 내용이 서버 반영을 기다립니다.</span><button disabled={busy} onClick={retry}>{busy?'전송 중…':'동기화'}</button></div>}
@@ -376,7 +377,7 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
   onCancelRepair={id=>{const record=records.find(r=>r.id===id&&r.type==='workorder'&&r.status==='접수');if(record)setArchiveSelection(record);}}
  /> }
   {tab==='safety'&&<SafetyInspections initialRecordId={safetyRecordId} userId={userId} userName={userName} isOwner={formApproval.isOwner}/>}
-  {tab==='inspection'&&<InspectionHub onDirectRepair={()=>openForm('workorder')} initialView={inspectionEntry} interviewFollowUp={{
+  {tab==='inspection'&&<InspectionHub requestFocus={inspectionRequestFocus} onDirectRepair={()=>openForm('workorder')} initialView={inspectionEntry} interviewFollowUp={{
   openIssue:id=>{setInterviewIssueId(id);setTab('issues');},
   openWork:draft=>{
    const existing=records.find(record=>record.id===draft.id);

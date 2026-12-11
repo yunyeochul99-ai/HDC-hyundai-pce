@@ -7,14 +7,10 @@ import EquipmentPicker from './EquipmentPicker';
 import {matchesEquipmentSearch} from './equipment-options';
 import {addSpecialPreventive,fetchPreventiveInbox,type PreventiveInboxData,type PreventiveTask} from './preventive-inbox';
 
-export default function PreventiveInbox({equipment,search,onStart,onView,followUp}:{
-  equipment:CatalogEquipment[];search:string;followUp:InterviewFollowUpActions;onStart:(task:PreventiveTask,date:string)=>void;onView:(id:string)=>void;
-}){
+export function usePreventiveInbox(){
   const [state,setState]=useState<PreventiveInboxData|null>(null);
-  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[adding,setAdding]=useState(false);
-  const [equipmentId,setEquipment]=useState(''),[reason,setReason]=useState(''),[criterion,setCriterion]=useState('');
-  const [busy,setBusy]=useState(false),[formError,setFormError]=useState('');
-  const id=useRef(''),saving=useRef(false),version=useRef(0);
+  const [error,setError]=useState('');
+  const version=useRef(0);
   const refresh=useCallback(async()=>{
     const read=++version.current;
     try{const next=await fetchPreventiveInbox();if(read===version.current){setState(next);setError('');}}
@@ -26,6 +22,17 @@ export default function PreventiveInbox({equipment,search,onStart,onView,followU
     window.addEventListener('focus',refresh);
     return()=>{++version.current;window.clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[refresh]);
+  return {state,error,refresh};
+}
+
+export default function PreventiveInbox({equipment,search,onStart,onView,followUp,inbox}:{
+  inbox:ReturnType<typeof usePreventiveInbox>;equipment:CatalogEquipment[];search:string;followUp:InterviewFollowUpActions;onStart:(task:PreventiveTask,date:string)=>void;onView:(id:string)=>void;
+}){
+  const {state,error,refresh}=inbox;
+  const [notice,setNotice]=useState(''),[adding,setAdding]=useState(false);
+  const [equipmentId,setEquipment]=useState(''),[reason,setReason]=useState(''),[criterion,setCriterion]=useState('');
+  const [busy,setBusy]=useState(false),[formError,setFormError]=useState('');
+  const id=useRef(''),saving=useRef(false);
   async function add(e:React.FormEvent){
     e.preventDefault();
     if(saving.current||!state?.allowed||!state.workday||!equipmentId||!reason.trim()||!criterion.trim())return;
