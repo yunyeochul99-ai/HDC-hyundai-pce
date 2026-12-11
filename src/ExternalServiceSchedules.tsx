@@ -22,20 +22,17 @@ function nextDate(date:string,months:number){
  return new Date(Date.UTC(year,month-1+months,Math.min(day,end))).toISOString().slice(0,10);
 }
 
-export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boolean;onOpen?:()=>void}){
+export function useExternalServiceSchedules(today:string){
  const [rows,setRows]=useState<Service[]|null>(null);
  const [loadError,setLoadError]=useState(false);
- const [editing,setEditing]=useState('');
- const [saving,setSaving]=useState(false);
- const [notice,setNotice]=useState('');
- const today=todayKst();
  useEffect(()=>{
   let active=true;
   async function load(){
-   const {data,error}=await supabase.from(table).select('equipment_key,last_service_date,interval_months,vendor,history_date,history_summary,history_sources');
-   if(!active)return;
-   if(error){setLoadError(true);return;}
-   setRows(data??[]);
+   try{
+    const {data,error}=await supabase.from(table).select('equipment_key,last_service_date,interval_months,vendor,history_date,history_summary,history_sources');
+    if(error)throw error;
+    if(active)setRows(data??[]);
+   }catch{if(active)setLoadError(true);}
   }
   void load();
   return ()=>{active=false;};
@@ -46,6 +43,15 @@ export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boole
   const left=date?(Date.parse(date)-Date.parse(today))/86400000:null;
   return {key,label,service,date,left};
  }).sort((a,b)=>(a.left??Infinity)-(b.left??Infinity));
+ return {rows,setRows,loadError,items};
+}
+
+export default function ExternalServiceSchedules({isOwner,onOpen}:{isOwner:boolean;onOpen?:()=>void}){
+ const [editing,setEditing]=useState('');
+ const [saving,setSaving]=useState(false);
+ const [notice,setNotice]=useState('');
+ const today=todayKst();
+ const {rows,setRows,loadError,items}=useExternalServiceSchedules(today);
  const overdue=items.filter(item=>item.left!==null&&item.left<0).length;
  const upcoming=items.filter(item=>item.left!==null&&item.left>=0&&item.left<=30).length;
 

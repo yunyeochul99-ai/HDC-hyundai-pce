@@ -2,3 +2,37 @@
 @media print{.report-controls{display:none!important}.management-report section{break-inside:auto}.management-report tr{break-inside:avoid}.management-report thead{display:table-header-group}}
 @media print{.management-report .report-equipment-records{display:none!important}}
 .management-report .report-month-subtotal>*{background:#edf4f8;font-weight:700}
+
+.executive-summary{display:grid;gap:12px;margin-bottom:16px;color:#162e38}
+.executive-summary h2,.executive-summary h3{margin:0 0 8px}
+.executive-summary p{margin:6px 0 10px}
+.executive-summary .card{padding:16px;border:1px solid #c5d8d6;border-radius:10px;background:#fff}
+.executive-summary .executive-kpis{background:#eff8f4;border-color:#abcfc4}
+.executive-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.executive-kpi{display:grid;align-content:start;gap:4px;min-width:0;padding:12px;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #c4dad5;border-radius:8px}
+button.executive-kpi:hover,button.executive-kpi:focus-visible{border-color:#20665b;background:#f9fffd}
+.executive-kpi strong{font-size:clamp(19px,2.4vw,26px);color:#124c48;overflow-wrap:anywhere}
+.executive-kpi small{color:#405862}
+.executive-priority{margin-top:8px;border-left:4px solid #a76019;background:#fff7e9}
+.executive-priority summary{padding:12px;cursor:pointer;color:#693b10;font-weight:700}
+.executive-priority>div{padding:0 12px 12px}
+.executive-summary ul{margin:4px 0;padding-inline-start:20px}
+.executive-summary li+li{margin-top:4px}
+.executive-nav{margin-inline-start:6px}
+.executive-report table{width:100%;border-collapse:collapse}
+.executive-report :is(th,td){padding:8px;vertical-align:top;text-align:left;border-bottom:1px solid #dae7e4}
+.executive-report thead th{background:#e9f4f0;color:#174c47}
+.executive-report td p{margin:0 0 4px}
+@media screen and (max-width:560px){.executive-kpi-grid{grid-template-columns:1fr}.executive-summary .card{padding:12px}}
+@media print{
+ .executive-summary{gap:9px;margin-bottom:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .executive-summary .card{padding:9px;box-shadow:none}
+ .executive-kpi{padding:7px}
+ .executive-kpi strong{font-size:18px}
+ .executive-report :is(th,td){padding:5px}
+ .executive-report h3{break-after:avoid}
+ .executive-report .table-wrap{overflow:visible}
+ .executive-kpis,.executive-report tr{break-inside:avoid}
+ .management-report .executive-detail{break-before:page}
+ .executive-nav{display:none!important}
+}

@@ -1,5 +1,6 @@
 import {useEffect,useRef} from 'react';
 import './report-print-preview.css';
+import summaryStyles from './management-report.css?inline';
 
 export default function ReportPrintPreview({onClose}:{onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
@@ -7,24 +8,35 @@ export default function ReportPrintPreview({onClose}:{onClose:()=>void}){
  useEffect(()=>{
   const source=document.querySelector('.management-report');
   const target=preview.current;
-  if(source&&target){
+  dialog.current?.showModal();
+  if(!source||!target)return;
+  function update(){
+   if(!source||!target)return;
    const copy=source.cloneNode(true) as HTMLElement;
-   copy.querySelectorAll('.report-controls,.report-equipment-records').forEach(element=>element.remove());
+   copy.querySelectorAll('.report-controls,.report-equipment-records,.executive-nav').forEach(element=>element.remove());
    copy.querySelectorAll('details').forEach(item=>{item.open=true;});
    copy.querySelectorAll('button').forEach(button=>{
-    if(button.closest('td')&&!button.classList.contains('record-item'))button.replaceWith(document.createTextNode(button.textContent||''));
+    if(button.classList.contains('executive-kpi')){
+     const metric=document.createElement('div');
+     metric.className=button.className;
+     metric.append(...button.childNodes);
+     button.replaceWith(metric);
+    }else if(button.closest('td')&&!button.classList.contains('record-item'))button.replaceWith(document.createTextNode(button.textContent||''));
     else button.remove();
    });
    copy.querySelectorAll('[id]').forEach(element=>element.removeAttribute('id'));
    target.replaceChildren(copy);
   }
-  dialog.current?.showModal();
+  update();
+  const observer=new MutationObserver(update);
+  observer.observe(source,{childList:true,characterData:true,subtree:true});
+  return ()=>observer.disconnect();
  },[]);
 
  function save(){
   const contents=preview.current?.innerHTML;
   if(!contents)return;
-  const file=new Blob(['<!doctype html><html lang="ko"><meta charset="utf-8"><title>보전 실적 보고서</title><style>body{font:14px system-ui,sans-serif;margin:24px;color:#182d3c}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{padding:7px;border:1px solid #ccd6de;text-align:left}th{background:#eff5f7}section{margin-bottom:20px}tr{break-inside:avoid}@page{size:A4;margin:14mm}</style><body>',contents,'</body></html>'],{type:'text/html;charset=utf-8'});
+  const file=new Blob(['<!doctype html><html lang="ko"><meta charset="utf-8"><title>보전 실적 보고서</title><style>body{font:14px system-ui,sans-serif;margin:24px;color:#182d3c}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{padding:7px;border:1px solid #ccd6de;text-align:left}th{background:#eff5f7}section{margin-bottom:20px}tr{break-inside:avoid}@page{size:A4;margin:14mm}',summaryStyles,'</style><body>',contents,'</body></html>'],{type:'text/html;charset=utf-8'});
   const url=URL.createObjectURL(file);
   const link=document.createElement('a');
   link.href=url;
