@@ -5,6 +5,9 @@
 .safety-intro h2,.safety-form-heading h2{margin:0;color:#193345;font-size:18px}
 .safety-intro p,.safety-form-heading p{margin:7px 0 0;color:#667987;font-size:12px}
 .safety-cadence-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.safety-cadence-group{display:flex;align-items:center;gap:6px;flex:1 1 280px;flex-wrap:wrap;padding:8px;border:1px solid #dce5e8;border-radius:8px;background:#fff}
+.safety-cadence-group>b{flex-basis:100%;padding:2px 4px;color:#243e50;font-size:12px}
+.safety-cadence-group button{flex:1;justify-content:center;white-space:nowrap}
 .safety-cadence-tabs button{display:flex;align-items:center;gap:10px;min-height:41px;padding:9px 15px;border:1px solid #dce5e8;border-radius:7px;background:white;color:#536878;font-size:12px;font-weight:650}
 .safety-cadence-tabs button.active{border-color:#84bd9b;background:#eef7f0;color:#17623f}
 .safety-cadence-tabs span{display:grid;place-items:center;min-width:21px;height:20px;padding:0 5px;border-radius:20px;background:#f1f4f5;color:#536878;font-size:10px}
