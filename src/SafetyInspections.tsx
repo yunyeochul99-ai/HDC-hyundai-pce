@@ -263,9 +263,9 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
  }
  const renderItem=({item,index}:NumberedItem)=><article className={'safety-check-row '+(item.result==='불량'?'is-issue':'')} key={item.id}><div className="safety-check-heading"><span>{String(index+1).padStart(2,'0')}</span><div className="safety-item-definition">{mode==='edit'?<><label>점검 항목<input maxLength={160} value={item.name} onChange={e=>patchItem(item.id,{name:e.target.value})}/></label><label>확인 기준{item.standard.includes(fireSafetyLawUrl)?<textarea rows={4} maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>:<input maxLength={300} value={item.standard} onChange={e=>patchItem(item.id,{standard:e.target.value})}/>}</label></>:<><b>{item.name}</b><small>{item.standard}</small></>}</div></div><div className="safety-result-buttons" role="group" aria-label={item.name+' 결과'}>{resultLabels.map(result=><button type="button" key={result} disabled={mode==='view'} aria-pressed={item.result===result} className={(item.result===result?'chosen ':'')+(result==='불량'?'bad':'')} onClick={()=>patchItem(item.id,{result})}>{result}</button>)}</div>{mode==='edit'&&<div className="safety-item-note"><label>{item.result==='불량'?'불량 내용·임시조치 (필수)':'점검 메모'}<input maxLength={500} placeholder={item.result==='불량'?'확인한 위험과 임시조치를 기록하세요':'필요한 경우 메모'} value={item.note} onChange={e=>patchItem(item.id,{note:e.target.value})}/></label>{item.custom&&<button type="button" className="text-btn danger-text" onClick={()=>removeItem(item.id)}>추가 항목 삭제</button>}</div>}{mode==='view'&&item.note&&<p className="safety-saved-note">점검 메모: {item.note}</p>}{renderInspectionPhotos(item)}{item.result==='불량'&&renderSafetyAction(item)}</article>;
  const canPrint=!!saved&&!dirty;
- return <DashboardDisclosure label="일·주·월 안전점검 기록" open><section className="safety-inspection-root">
+ return <DashboardDisclosure label="안전점검 실적·기록" open><section className="safety-inspection-root">
   <div className="safety-screen">
-   <div className="safety-intro card"><div><span className="safety-eyebrow">FIELD SAFETY CHECK</span><h2>일·주·월 안전점검 기록</h2><p>점검 결과와 부적합 조치 필요사항을 남기고 저장된 기록을 출력합니다.</p></div><button className="secondary" onClick={()=>void refresh()} disabled={loading||saving}>기록 새로고침</button></div>
+   <div className="safety-intro card"><div><h2>안전점검 실적</h2><p>일별·주별·월별 완료 또는 미완료 건수를 누르면 아래에 해당 기록이 표시됩니다.</p></div><button className="secondary" onClick={()=>void refresh()} disabled={loading||saving}>기록 새로고침</button></div>
    <div className="safety-cadence-tabs" aria-label="점검 주기별 기록 필터">
     {recordsByPeriod.map(group=><div className="safety-cadence-group" key={group.cadence} role="group" aria-label={group.cadence+' 점검'}>
      <b>{group.cadence} 점검</b>
@@ -275,7 +275,7 @@ export default function SafetyInspections({userId,userName,isOwner,initialRecord
       return <button type="button" key={filter.value} className={active?'active':''} aria-pressed={active}
        aria-label={group.cadence+' 점검 '+filter.label+' '+count}
        onClick={()=>filterRecords(group.cadence,filter.value)}>
-       {filter.label} <span>{count}</span>
+       {filter.label} <span className={filter.value==='전체'?'':'safety-completion-count'}>{count}</span>
       </button>;
      })}
     </div>)}
