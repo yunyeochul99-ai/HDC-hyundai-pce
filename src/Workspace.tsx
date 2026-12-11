@@ -90,10 +90,12 @@ function focusSavedChecklist(element:HTMLElement|null){
 }
 
 function SavedChecklistResults({items}:{items:Item[]}){
- return groupChecklistResults(items).map(({name,results})=>{
+ const groups=groupChecklistResults(items);
+ if(!groups.length)return null;
+ return <ol className="saved-checklist-results">{groups.map(({name,results},position)=>{
   const showStandard=new Set(results.map(item=>item.standard)).size>1;
-  return <div key={name} className="detail-result detail-result-group">
-   <b>{name}</b>
+  return <li key={name} className="detail-result detail-result-group">
+   <b><span className="saved-checklist-number" aria-hidden="true">{String(position+1).padStart(2,'0')}</span> {name}</b>
    {results.map((item,index)=><div key={index} className="detail-result-variant">
     <div>{showStandard&&<small>기준 · {item.standard||'미기록'}</small>}
      {item.value&&<small>{item.value}</small>}
@@ -101,8 +103,8 @@ function SavedChecklistResults({items}:{items:Item[]}){
     </div>
     <Tag tone={item.result==='불량'?'red':item.result==='양호'?'green':'neutral'}>{item.result}</Tag>
    </div>)}
-  </div>;
- });
+  </li>;
+ })}</ol>;
 }
 type Rec={id:string;type:'inspection'|'workorder';equipmentId:string;equipmentName:string;title:string;status:string;priority:string;assignee:string;date:string;dueDate:string;note:string;items:Item[];photoIds:string[];photoDetails?:PhotoDetails;preventivePlanId?:string;version:number;createdAt?:string;updatedAt?:string;planning?:WorkPlan;inspectionRequestId?:string;preventiveTaskId?:string;sourceInspectionId?:string};
 const maintenanceTerms:Record<string,string>={

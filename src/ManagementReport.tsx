@@ -71,11 +71,14 @@ function CompletionReportEvidence({rows,failed,isOwner}:{rows:CompletionEvidence
  async function downloadOriginal(name:string){
   setMessage('');
   try{
-   const {data,error}=await completionOriginals.createSignedUrl(await completionOriginalKey(name),60,{download:name});
+   const {data,error}=await completionOriginals.download(await completionOriginalKey(name));
    if(error)throw error;
+   const url=URL.createObjectURL(data);
    const link=document.createElement('a');
-   link.href=data.signedUrl;
+   link.href=url;
+   link.download=name;
    link.click();
+   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch{
    setMessage(name+' · 원본이 등록되었는지와 다운로드 권한을 확인해 주세요.');
   }

@@ -290,3 +290,6 @@ button.executive-row:disabled{cursor:default}
 .editor-production-impact{display:flex;align-items:baseline;gap:0 10px;flex-wrap:wrap}
 .editor-production-impact .text-btn{margin-top:5px}
 .production-impact-field:focus-within{outline:2px solid #a0221a;outline-offset:3px}
+
+.saved-checklist-results{padding:0;list-style:none}
+.saved-checklist-number{display:inline-block;min-width:24px;margin-right:5px;padding:2px 4px;border-radius:4px;background:#e9eef3;color:#193b56;text-align:center;font-variant-numeric:tabular-nums}
