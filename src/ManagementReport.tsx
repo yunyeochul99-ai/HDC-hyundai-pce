@@ -100,6 +100,9 @@ type SummaryNavigation={
  onRecord:(id:string)=>void;
 };
 
+const externalServiceNoticeDays=30;
+const externalServiceCountdown=(left:number|null)=>left===null?'':left===0?'D-Day':left>0?`D-${left}`:`D+${-left}`;
+
 function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed,records,navigation,printLayout=false,refresh=0,productionIssues=[]}:{
  title:string;start:string;end:string;completed:ReportRecord[];evidenceRows:CompletionEvidence[]|null;
  evidenceFailed:boolean;records:ReportRecord[];navigation:SummaryNavigation;printLayout?:boolean;refresh?:number;productionIssues?:OpsRecord[][];
@@ -128,10 +131,10 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
   row.note?.split(/\r?\n/).some(line=>line==='[PDM:cement-elevator-fft]'||line==='[PDM:cement-transfer-priority]'))
   .sort((a,b)=>b.date.localeCompare(a.date))[0];
  const cementIssue=productionIssues.findIndex(issue=>issue.some(row=>row.equipmentId==='USR-CEMENT-ELEVATOR'));
- const dueServices=service.items.filter(item=>item.left!==null&&item.left<=30);
+ const dueServices=service.items.filter(item=>item.left!==null&&item.left<=externalServiceNoticeDays);
  const [nextService,...otherServices]=dueServices;
  const serviceTitle=service.loadError?'외부 정비점검 · 일정 조회 실패':service.rows===null?'외부 정비점검 · 일정 조회 중':
-  nextService?nextService.label+' · 외부점검 '+nextService.date+((nextService.left??0)<0?' 기한 경과':' 예정'):'외부 정비점검 · 30일 이내 도래 및 경과 없음';
+  nextService?nextService.label+' · 외부점검 '+nextService.date+((nextService.left??0)<0?' 기한 경과':' 예정')+' · '+externalServiceCountdown(nextService.left):`외부 정비점검 · ${externalServiceNoticeDays}일 이내 도래 및 경과 없음`;
  const priorities=[
   {id:'safety',title:'안전 · 조치 확인 필요 '+safetyCount,
    evidence:safetyFailed||safety===null?null:<><p>선택 기간 불량 {selected.length}건 · 조치 기록 {selected.filter(item=>item.recorded).length}건</p>
@@ -160,7 +163,8 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
    action:'같은 위치와 운전 조건에서 FFT·소음 영상을 다시 기록하고 추세 확인',label:'FFT 기록 열기',open:navigation.onFFT}]:[]),
   {id:'tbm',title:serviceTitle,
    evidence:nextService?<><p>최근 정기점검 {nextService.service?.last_service_date} · 사내 관리 주기 {nextService.service?.interval_months}개월{nextService.service?.vendor?' · '+nextService.service.vendor:''}</p>
-    {otherServices.length>0&&<ul>{otherServices.map(item=><li key={item.key}>{item.label} · {item.date} {(item.left??0)<0?'기한 경과':'예정'}</li>)}</ul>}</>:null,
+    <p>우선 표시 기준 · 한국시간 기준 예정일까지 {externalServiceNoticeDays}일 이내이거나 점검 기한이 지났을 때 표시합니다.</p>
+    {otherServices.length>0&&<ul>{otherServices.map(item=><li key={item.key}>{item.label} · {item.date} {(item.left??0)<0?'기한 경과':'예정'} · {externalServiceCountdown(item.left)}</li>)}</ul>}</>:null,
    action:nextService?'외부업체 방문일과 오일·필터 등 점검 범위 확인':'등록 기준일과 다음 점검일 확인',label:'주기보전 일정 열기',open:navigation.onTBM},
  ];
  const stopTimes=completed.filter(row=>!row.evidence).map(row=>{
