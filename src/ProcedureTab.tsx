@@ -7,12 +7,12 @@ import './procedure.css';
 type Props={policy:MaintenancePolicy;isAdmin:boolean;onPolicySave:(next:MaintenancePolicy)=>Promise<void>;onCreateWork:()=>void;onOpenInspection:()=>void};
 const money=(value:number)=>`${new Intl.NumberFormat('ko-KR').format(value)}원`;
 const objectives=[
- {icon:ShieldCheck,title:'안전과 제품 품질',text:'현장 안전 절차를 준수하고, 설비 복구 후 제품의 품질 요구사항을 확인합니다.',measure:'품질 영향·복구 시험·인계 확인'},
- {icon:Factory,title:'필요한 설비의 정상 가용',text:'생산에 필요한 설비가 사용 가능한 정상 상태를 유지하도록 이상을 조기에 발견하고 조치합니다.',measure:'고장·정지 시간·조치 이력'},
- {icon:Coins,title:'제조원가 중 보전비 절감',text:'예방과 계획 정비로 재고장과 불필요한 지출을 줄이고, 수리·교체의 경제성을 검토합니다.',measure:'월별 실제 보전비 / 같은 월 제조원가'},
- {icon:Wrench,title:'생산에 충분한 설비 제공',text:'생산 일정과 필요한 설비를 확인해 점검·보수를 계획하고, 생산 차질을 줄입니다.',measure:'생산 요구·정비 계획·완료 기한'},
- {icon:LockKeyhole,title:'유휴 설비의 최소 유지비',text:'가동·유휴·폐기 검토 상태를 구분하고, 유휴 설비에는 필요한 보존 정비만 시행합니다.',measure:'설비 상태·보존 정비·재가동 승인'},
- {icon:Users,title:'숙련된 관리와 표준 작업',text:'담당과 승인 책임을 명확히 하고, 작업 기록과 재발 방지 내용을 다음 정비에 반영합니다.',measure:'담당 지정·표준 작업·재발 개선'},
+ {icon:ShieldCheck,title:'품질 영향·복구 시험·인계 확인',text:'작업 전 현장 안전 절차를 따르고 제품 품질에 미치는 영향을 확인합니다. 설비 복구 후 기능 시험과 필요한 품질 확인을 마친 뒤 생산 담당자에게 인계합니다.',evidence:'품질 확인 결과 · 기능 시험 결과 · 생산 인계 기록'},
+ {icon:Factory,title:'설비 이상 발견·정지 시간 관리',text:'생산에 필요한 설비의 이상을 조기에 발견해 조치하고, 고장이나 정지가 발생하면 시작·복구 시각과 조치 결과를 기록합니다.',evidence:'고장·정지 시각 · 복구 시각 · 조치 결과'},
+ {icon:Coins,title:'보전비·수리와 교체 비용 검토',text:'재고장과 불필요한 지출을 줄이도록 예방정비와 작업 계획을 관리합니다. 수리와 교체를 검토할 때 예상 비용과 실제 지출을 확인합니다.',evidence:'수리·교체 견적 · 월별 실제 보전비 · 같은 달 제조원가'},
+ {icon:Wrench,title:'생산 일정·필요 설비·정비 기한 확인',text:'생산 담당자와 필요한 설비와 사용 시점을 확인하고, 생산 차질을 줄이도록 정비 시간과 완료 기한을 조율합니다.',evidence:'생산 요구 일정 · 정비 계획 · 완료 기한'},
+ {icon:LockKeyhole,title:'유휴 설비 보존·재가동 승인 확인',text:'가동·유휴·폐기 검토 상태를 기록하고, 유휴 설비에는 상태 유지에 필요한 정비를 시행합니다. 재가동 전 상태와 승인 여부를 확인합니다.',evidence:'설비 상태 · 보존 정비 이력 · 재가동 승인 기록'},
+ {icon:Users,title:'담당·표준작업·재발 방지 확인',text:'작업 담당과 승인 책임을 정하고 승인된 표준 절차에 따라 작업합니다. 반복 이상이 있으면 원인과 조치를 다음 점검·정비 계획에 반영합니다.',evidence:'담당·승인 이력 · 작업 기록 · 재발 방지 조치'},
 ];
 const workflow=[
  ['발견·요청','점검 이상 또는 생산 요청을 접수하고 설비와 현상을 기록합니다.'],
@@ -55,7 +55,14 @@ export default function ProcedureTab({policy,isAdmin,onPolicySave,onCreateWork,o
   </section>
 
   <div className="procedure-section-head"><div><span className="procedure-step-label">01 · 보전 목적</span><h2>보전 부서가 지켜야 할 여섯 가지 목적</h2></div><span className="procedure-caption">안전·품질을 전제로 시간과 비용을 관리</span></div>
-  <div className="procedure-objectives">{objectives.map(({icon:ObjectiveIcon,title,text,measure},index)=><DashboardDisclosure label={'0'+(index+1)+' '+title} key={title}><section className="card procedure-objective" key={title}><div className="procedure-objective-top"><span><ObjectiveIcon size={20}/></span><b>0{index+1}</b></div><h3>{title}</h3><p>{text}</p><small><Check size={12}/>{measure}</small></section></DashboardDisclosure>)}</div>
+  <div className="procedure-objectives">{objectives.map(({icon:ObjectiveIcon,title,text,evidence})=>
+   <DashboardDisclosure label={title} key={title}>
+    <section className="card procedure-objective">
+     <div className="procedure-objective-top"><span><ObjectiveIcon size={20} aria-hidden="true"/></span><p>{text}</p></div>
+     <small><Check size={15} aria-hidden="true"/><span><strong>확인 기록</strong> {evidence}</span></small>
+    </section>
+   </DashboardDisclosure>
+  )}</div>
 
   <div className="procedure-section-head"><div><span className="procedure-step-label">02 · 부서 정책</span><h2>작업 요청을 계획으로 바꾸는 판단 기준</h2></div></div>
   <DashboardDisclosure label="작업계획 판단 기준"><section className="card procedure-policy-card" aria-label="보전 부서 정책">
