@@ -345,7 +345,7 @@ if(/^법정\s*검사$/.test(t.method||'')){r.note+='\n'+statutorySummary(t.evide
  <div className="toolbar"><div className="search"><Icon name="search" size={18}/><input aria-label="통합 검색" placeholder="설비명, 작업명, 담당자, 메모 검색" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button onClick={()=>setSearch('')} aria-label="검색 지우기">×</button>}</div><div className="toolbar-right"><span className="snapshot">기준자료 <b>2026.10.16</b></span><span className="current-date">{today().replaceAll('-','.')} <Tag tone="green">KST</Tag></span></div></div>
  {search.trim()&&<WorkspaceRecordSearch key={search.trim()} query={search.trim()} records={records.filter(record=>!deletedWorkIds.has(record.id))} onOpen={openInspectionRecord}/>}
  {tab==='procedure'&&<ProcedureTab policy={policy} isAdmin={isAdmin||formApproval.isOwner} onPolicySave={updatePolicy} onCreateWork={()=>openForm('workorder')} onOpenInspection={()=>setTab('inspection')}/>}
- {tab==='overview'&&<DashboardManagementSummary records={[...checks,...ops]}
+ {tab==='overview'&&<DashboardManagementSummary records={[...checks,...ops]} plans={overviewPlans}
   activeIds={new Set(ops.filter(r=>!deletedWorkIds.has(r.id)).map(r=>r.id))} today={currentDate}
   refresh={lastChecked??0} navigation={reportNavigation}/>}
  {tab==='overview'&&<OperationsBoard onCementRepairDraft={startCementRepairDraft} receiverName={record=>{

@@ -26,6 +26,21 @@ export function cementImpactRelatedWork(records:OpsRecord[]):[OpsRecord,OpsRecor
  return [location[0],vibration[0]];
 }
 
+export function hasPendingRestart(record:OpsRecord,now:number){
+ const start=record.planning?.downtimeStartAt;
+ return record.type==='workorder'&&!!start&&Date.parse(start+'+09:00')<=now&&!record.planning?.downtimeEndAt;
+}
+
+export function productionImpactGroups(records:OpsRecord[],focus:{record:OpsRecord}[],now:number){
+ const impactReported=focus.map(({record})=>record)
+  .filter(record=>record.planning?.productionImpact&&!hasPendingRestart(record,now));
+ const cementPair=cementImpactRelatedWork(records);
+ const pairIds=new Set(cementPair?.map(record=>record.id));
+ const cementImpact=cementPair&&impactReported.some(record=>pairIds.has(record.id))?cementPair:null;
+ const otherImpact=cementImpact?impactReported.filter(record=>!pairIds.has(record.id)):impactReported;
+ return {impactReported,cementPair,cementImpact,otherImpact};
+}
+
 const cementFollowUpSteps=[
  {name:'카메라·진동 로거 시각 동기화',label:'카메라·로거 시각 맞추기'},
  {name:'현장 영상·FFT 동시 기록',label:'영상·FFT 동시 기록'},

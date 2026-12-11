@@ -1,3 +1,4 @@
+import {buildOperations,productionImpactGroups,workStep,type OpsPlan,type OpsRecord} from './operations-board';
 import DashboardDisclosure from './DashboardDisclosure';
 import {WorkflowKpi} from './WorkflowTrail';
 import type {FlowEvent} from './workflow';
@@ -99,9 +100,9 @@ type SummaryNavigation={
  onRecord:(id:string)=>void;
 };
 
-function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed,records,navigation,printLayout=false,refresh=0}:{
+function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed,records,navigation,printLayout=false,refresh=0,productionIssues=[]}:{
  title:string;start:string;end:string;completed:ReportRecord[];evidenceRows:CompletionEvidence[]|null;
- evidenceFailed:boolean;records:ReportRecord[];navigation:SummaryNavigation;printLayout?:boolean;refresh?:number;
+ evidenceFailed:boolean;records:ReportRecord[];navigation:SummaryNavigation;printLayout?:boolean;refresh?:number;productionIssues?:OpsRecord[][];
 }){
  const today=now();
  const [safety,setSafety]=useState<SafetyInspection[]|null>(null);
@@ -126,6 +127,7 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
  const cement=records.filter(row=>row.type==='workorder'&&row.status!=='완료'&&row.equipmentId==='USR-CEMENT-ELEVATOR'&&
   row.note?.split(/\r?\n/).some(line=>line==='[PDM:cement-elevator-fft]'||line==='[PDM:cement-transfer-priority]'))
   .sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const cementIssue=productionIssues.findIndex(issue=>issue.some(row=>row.equipmentId==='USR-CEMENT-ELEVATOR'));
  const dueServices=service.items.filter(item=>item.left!==null&&item.left<=30);
  const [nextService,...otherServices]=dueServices;
  const serviceTitle=service.loadError?'외부 정비점검 · 일정 조회 실패':service.rows===null?'외부 정비점검 · 일정 조회 중':
@@ -137,7 +139,22 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
      <button type="button" className="text-btn executive-nav" onClick={()=>navigation.onSafety(item.id)}>기록 열기 ↗</button></li>)}</ul>}
     {visiblePending.length<pending.length&&<p>외 {pending.length-visiblePending.length}건은 안전점검의 전체 기간 목록 참조</p>}</>,
    action:'현장 임시조치, 담당자와 완료 예정일 확인',label:'안전점검 열기',open:()=>navigation.onSafety()},
-  ...(cement?[{id:'fft',title:'시멘트 엘리베이터 · 동일 조건 재측정 필요',
+  ...(productionIssues.length?[{id:'production',title:'생산 영향 · 대응 확인 필요 '+f(productionIssues.length)+'건',
+   evidence:<ul className="executive-production-list">{productionIssues.map((issue,index)=><li key={issue[0].id}>
+    {issue.map(row=><div key={row.id}>
+     <strong>{row.equipmentName} · {row.title}</strong>
+     <p>담당자 {row.assignee||'미지정'} · 진행상태 {row.status}</p>
+     <p>다음 조치 · {workStep(row)}</p>
+     <button type="button" className="text-btn executive-nav" onClick={()=>navigation.onRecord(row.id)}
+      aria-label={row.title+' 기록 열기'}>기록 열기 ↗</button>
+    </div>)}
+    {index===cementIssue&&cement&&<div>
+     <p><strong>동일 조건 재측정 필요</strong> · 같은 위치와 운전 조건에서 영상·FFT 동시 기록</p>
+     <button type="button" className="text-btn executive-nav" onClick={navigation.onFFT}>FFT 기록 열기 ↗</button>
+    </div>}
+   </li>)}</ul>,
+   action:null,label:null,open:null}]:[]),
+  ...(cement&&cementIssue<0?[{id:'fft',title:'시멘트 엘리베이터 · 동일 조건 재측정 필요',
    evidence:<p>{cement.title} · {cement.status} · {cement.assignee||'담당 미지정'}
     <button type="button" className="text-btn executive-nav" onClick={()=>navigation.onRecord(cement.id)}>작업 기록 ↗</button></p>,
    action:'같은 위치와 운전 조건에서 FFT·소음 영상을 다시 기록하고 추세 확인',label:'FFT 기록 열기',open:navigation.onFFT}]:[]),
@@ -169,7 +186,7 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
    {printLayout?<div className="table-wrap"><table><thead><tr><th>대상</th><th>확인 근거</th><th>다음 조치</th></tr></thead>
     <tbody>{priorities.map(item=><tr key={item.id}><th scope="row">{item.title}</th><td>{item.evidence??'—'}</td><td>{item.action}</td></tr>)}</tbody></table></div>:
     priorities.map(item=><details key={item.id} className="executive-priority"><summary>{item.title}</summary>
-     <div>{item.evidence}<p>{item.action}</p><button type="button" className="text-btn" onClick={item.open}>{item.label} ↗</button></div>
+     <div>{item.evidence}{item.action&&<p>{item.action}</p>}{item.open&&<button type="button" className="text-btn" onClick={item.open}>{item.label} ↗</button>}</div>
     </details>)}
   </div>
   {printLayout&&<div className="card executive-recent">
@@ -182,12 +199,16 @@ function ExecutiveSummary({title,start,end,completed,evidenceRows,evidenceFailed
  </section>;
 }
 
-export function DashboardManagementSummary({records,activeIds,today,navigation,refresh}:{records:ReportRecord[];activeIds:Set<string>;today:string;navigation:SummaryNavigation;refresh:number}){
+export function DashboardManagementSummary({records,plans,activeIds,today,navigation,refresh}:{records:OpsRecord[];plans:OpsPlan[];activeIds:Set<string>;today:string;navigation:SummaryNavigation;refresh:number}){
  const {rows,failed}=useCompletionReportEvidence(refresh);
  const start=today.slice(0,7)+'-01';
  const completed=completionRows(records.filter(row=>row.type==='workorder'),activeIds,rows,date=>date>=start&&date<=today);
+ const board=buildOperations(records,plans,today,'month');
+ const {cementImpact,otherImpact}=productionImpactGroups(records,board.focus,Date.now());
+ const productionIssues=otherImpact.map(record=>[record]);
+ if(cementImpact)productionIssues.unshift(cementImpact);
  return <ExecutiveSummary title={Number(today.slice(5,7))+'월 보전 현황'} start={start} end={today} records={records}
-  completed={completed} evidenceRows={rows} evidenceFailed={failed} navigation={navigation} refresh={refresh}/>;
+  completed={completed} evidenceRows={rows} evidenceFailed={failed} navigation={navigation} refresh={refresh} productionIssues={productionIssues}/>;
 }
 
 export default function ManagementReport({workflow,activeIds,records,onRefresh,onOpenRecord,navigation}:{workflow:FlowEvent[];activeIds:Set<string>;records:ReportRecord[];onRefresh:()=>void;onOpenRecord:(id:string)=>void;navigation:SummaryNavigation}){

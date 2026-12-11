@@ -36,3 +36,7 @@ button.executive-kpi:hover,button.executive-kpi:focus-visible{border-color:#2066
  .management-report .executive-detail{break-before:page}
  .executive-nav{display:none!important}
 }
+
+.executive-priority .executive-production-list{list-style:none;padding:0;display:grid;gap:8px}
+.executive-production-list>li{padding:10px;border:1px solid #ddc9a6;border-radius:6px;background:#fff;overflow-wrap:anywhere}
+.executive-production-list>li>div+div{border-top:1px solid #e9dfcc;margin-top:8px;padding-top:8px}

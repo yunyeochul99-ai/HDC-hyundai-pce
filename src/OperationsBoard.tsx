@@ -2,7 +2,7 @@ import {HistoricalLossCard} from './PreventiveData';
 import {CementFftEarlyWarning} from './CementFftComparison';
 import {CostEvidence} from './CostEvidence';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {buildOperations,cementFollowUpProgress,cementImpactRelatedWork,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
+import {buildOperations,cementFollowUpProgress,hasPendingRestart,productionImpactGroups,completedProductionResponses,dateRange,intervalLabel,workStep,type Horizon,type OpsPlan,type OpsRecord} from './operations-board';
 import {workIntervalMinutes} from './maintenance';
 import {hasRecordedSafetyAction,loadSafetyInspections,type SafetyInspection} from './safety-inspections';
 import './operations-board.css';
@@ -71,13 +71,8 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  const recordedSafetyCount=periodSafetyFindings.filter(item=>item.actionRecorded).length;
  const emergency=board.emergencyRepairs;
  const now=Date.now();
- const stopped=records.filter(record=>{
-  const start=record.planning?.downtimeStartAt;
-  return record.type==='workorder'&&!!start&&Date.parse(start+'+09:00')<=now&&!record.planning?.downtimeEndAt;
- });
- const stoppedIds=new Set(stopped.map(record=>record.id));
- const impactReported=board.focus.map(({record})=>record)
-  .filter(record=>record.planning?.productionImpact&&!stoppedIds.has(record.id));
+ const stopped=records.filter(record=>hasPendingRestart(record,now));
+ const {impactReported,cementPair,cementImpact,otherImpact}=productionImpactGroups(records,board.focus,now);
  const allResponses=completedProductionResponses(records,'0001-01-01',today,today);
  const responses=allResponses.filter(({date})=>date>=board.start&&date<=board.end);
  const historyBuckets=new Map<string,string>();
@@ -144,12 +139,8 @@ export default function OperationsBoard({records,plans,today,onRecord,onPlan,onG
  </button>;
  const limit=3;
  const list=<T,>(values:T[])=>expanded?values:values.slice(0,limit);
- const cementPair=cementImpactRelatedWork(records);
  const cementFollowUp=cementPair?.[1];
  const followUpProgress=cementFollowUp?cementFollowUpProgress(cementFollowUp.items):null;
- const pairIds=new Set(cementPair?.map(record=>record.id));
- const cementImpact=cementPair&&impactReported.some(record=>pairIds.has(record.id))?cementPair:null;
- const otherImpact=cementImpact?impactReported.filter(record=>!pairIds.has(record.id)):impactReported;
  const impactIssues=otherImpact.length+(cementImpact?1:0);
  const impactWork=otherImpact.length+(cementImpact?.length??0);
  const transferWarning=board.earlyWarnings.find(({record})=>record.id===cementPair?.[0].id);
