@@ -285,7 +285,7 @@ button.executive-row:disabled{cursor:default}
 }
 
 .saved-production-impact{display:inline-block;margin-top:7px;padding:4px 9px;border:1px solid #c9d5dd;border-radius:6px;background:#f2f6f8;color:#243e50;font-size:13px;font-weight:600}
-.saved-production-impact.has-impact{border-color:#da8a84;background:#fff0ef;color:#a0221a;font-size:17px;font-weight:700;animation:saved-production-impact-pulse .85s ease-in-out 5}
+.saved-production-impact.has-impact{border-color:#da8a84;background:#fff0ef;color:#a0221a;font-size:17px;font-weight:700;animation:saved-production-impact-pulse 1s ease-in-out infinite}
 @keyframes saved-production-impact-pulse{50%{background:#ffd4d0;border-color:#a0221a}}
 @media (prefers-reduced-motion:reduce){.saved-production-impact.has-impact{animation:none}}
 
