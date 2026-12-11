@@ -3,7 +3,7 @@ import {supabase} from './backend';
 
 const BUCKET='hdc-v2-yard-3d';
 const views={
- drone:{file:'yard-drone-surrounding-v2.html.gz',bytes:27695558,htmlBytes:57000082,sha256:'ee94aca3b3a533170843c43b4db705debe4e69545fe63e1ad7b5479e44c973a3',title:'위성사진 기준 공장·야적장 3D'},
+ drone:{file:'yard-drone-surrounding-v3.html.gz',bytes:27695963,htmlBytes:57001856,sha256:'01bc0f1f452d8b081ded0b32f7f17d85c4d212847f769b1563123e8a425aa4bc',title:'위성사진 기준 공장·야적장 3D'},
  years:{file:'yard-ngii-orthophoto-v1.html.gz',bytes:5290130,htmlBytes:6888244,sha256:'bcaf8c5ac82bcda0ae5aca4278c68ba311d455a2844ba7384c9cfaedeb84eeda',title:'여주공장 연도별 정사영상·주변 지형'},
 } as const;
 type YardView=keyof typeof views;
