@@ -35,6 +35,13 @@ function useCompletionReportEvidence(refresh:number){
  return {rows,failed};
 }
 const completionEvidenceAnchor=(file:string)=>'completion-evidence-'+encodeURIComponent(file);
+function openCompletionEvidence(file:string){
+ const details=document.getElementById(completionEvidenceAnchor(file));
+ if(!(details instanceof HTMLDetailsElement))return;
+ details.open=true;
+ details.querySelector('summary')?.focus({preventScroll:true});
+ details.scrollIntoView({block:'start'});
+}
 const completionPhotoFollowupLabel='사진 보완 필요';
 const completionPhotoFollowupPrefix=completionPhotoFollowupLabel+' · ';
 const completionOriginals=supabase.storage.from('hdc-v2-completion-reports');
@@ -463,16 +470,16 @@ export default function ManagementReport({workflow,activeIds,records,onRefresh,o
   <tr><td><button type="button" className="text-btn" aria-expanded={expanded} onClick={()=>setExpandedEquipment(expanded?undefined:group.key)}>{group.name} {group.code||'(코드 미등록)'}</button></td><td>{group.checks}</td><td>{group.done}</td><td>{f(group.cost)}</td></tr>
   {expanded&&<tr className="report-equipment-records"><td colSpan={4}>
    {group.records.map(record=>
-    <button key={record.id} type="button" className="record-item" onClick={()=>onOpenRecord(record.id)}>
+    <button key={record.id} type="button" className="record-item" onClick={()=>record.evidence?openCompletionEvidence(record.evidence.source_file):onOpenRecord(record.id)}>
      <span><strong>{record.title}</strong><br/><small>{record.type==='inspection'?'점검 · '+record.date:'완료 · '+completionDate(record)}{record.assignee?' · '+record.assignee:''}</small></span>
-     <span>기록 관리 ↗</span>
+     <span>{record.evidence?'완료보고서 보기 ↗':'기록 관리 ↗'}</span>
     </button>)}
   </td></tr>}
  </Fragment>;
 })}</tbody></table></div>:<p>이 기간에 저장된 실적이 없습니다.</p>}<div className="report-source">점검·접수는 기록일, 계획은 계획일, 완료는 운영 실제 종료일 또는 원본 완료보고서 완료일 기준입니다. 중복은 한 번만 집계합니다. 현재 저장된 상태를 집계하며 과거 시점의 승인·진행 상태를 복원하지 않습니다. 보관 삭제·기기 임시 저장·과거 원장 자료는 제외합니다. 작업시간은 생산 손실시간과 다르며 실제 생산량 손실을 추정하지 않습니다. 기록 수정 시 재조회하면 보고서에 반영됩니다.</div></section><section className="card" aria-label="보전방식별 완료 실적"><h2>보전방식별 완료 실적</h2>
  <p>{start} ~ {end} · 완료 {f(completed.length)}건</p>
  {methodTotals.map(({code,label,rows,operational})=><DashboardDisclosure key={code} label={label+' · '+f(rows.length)+'건 (운영 '+f(operational)+' · 원본 보완 '+f(rows.length-operational)+')'}>
-  {rows.length?<ul>{rows.map(row=><li key={row.id}>{row.evidence?row.title:<button type="button" className="text-btn" onClick={()=>onOpenRecord(row.id)}>{row.title} ↗</button>}</li>)}</ul>:<p>완료 기록이 없습니다.</p>}
+  {rows.length?<ul>{rows.map(row=><li key={row.id}><button type="button" className="text-btn" onClick={()=>row.evidence?openCompletionEvidence(row.evidence.source_file):onOpenRecord(row.id)}>{row.title} ↗</button></li>)}</ul>:<p>완료 기록이 없습니다.</p>}
  </DashboardDisclosure>)}</section><CompletionReportEvidence rows={evidenceRows} failed={evidenceFailed} isOwner={isOwner}/><WorkflowKpi events={workflow} start={start} end={end} activeIds={activeIds}/><section className="card"><DashboardDisclosure label={(period==='연도별'?'월별':'일자별')+' 실적'}><div className="table-wrap"><table><thead><tr><th>기간</th><th>점검</th><th>완료</th><th>등록 실제 비용(원)</th></tr></thead>{[...rowsByMonth].map(([month,rows])=>{
  const subtotal=rows.reduce((sum,[,row])=>({
   checks:sum.checks+row.checks,done:sum.done+row.done,cost:sum.cost+row.cost,
