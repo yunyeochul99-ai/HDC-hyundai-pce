@@ -176,11 +176,13 @@ export default function Workspace({userName,userId,onSignOut,onOpenAdmin,onOpenA
   const rows=checklistRows(rawModal);
   return rows.length===rawModal.items.length?rawModal:{...rawModal,items:rows.map(({item})=>item)};
  },[rawModal]);
- const tabHistory=useRef<{tab:string;search:string}[]>([]);
  const detailHistory=useRef<D[]>([]);
  function setTab(next:string){
   if(next===tab)return;
-  tabHistory.current.push({tab,search});
+  const {history}=window;
+  const depth=history.state?.workspaceDepth??0;
+  history.replaceState({...history.state,workspaceDepth:depth,workspaceSearch:search},'','#'+tab);
+  history.pushState({workspaceDepth:depth+1,workspaceSearch:''},'','#'+next);
   setActiveTab(next);
  }
  function setDetail(next:D|null){
@@ -226,8 +228,25 @@ export default function Workspace({userName,userId,onSignOut,onOpenAdmin,onOpenA
   target?.scrollIntoView({block:'start'});
  },[tab]);
  useEffect(()=>{if(tab!=='safety')setSafetyRecordId(undefined);},[tab]);
- useEffect(()=>{if(window.location.hash!=='#'+tab)window.history.replaceState(null,'','#'+tab);},[tab]);
- useEffect(()=>{const move=()=>{const requested=window.location.hash.slice(1);if(nav.some(n=>n[0]===requested)){setTab(requested);setSearch('')}};window.addEventListener('hashchange',move);return()=>window.removeEventListener('hashchange',move);},[tab,search]);
+ useEffect(()=>{
+  if(!nav.some(([id])=>window.location.hash==='#'+id)){
+   window.history.replaceState(window.history.state,'','#overview');
+  }
+  function restoreTab(){
+   const requested=window.location.hash.slice(1);
+   if(!nav.some(([id])=>id===requested))return;
+   detailHistory.current=[];
+   setActiveDetail(null);
+   setActiveTab(requested);
+   setSearch(window.history.state?.workspaceSearch??'');
+  }
+  window.addEventListener('popstate',restoreTab);
+  window.addEventListener('hashchange',restoreTab);
+  return()=>{
+   window.removeEventListener('popstate',restoreTab);
+   window.removeEventListener('hashchange',restoreTab);
+  };
+ },[]);
  useEffect(()=>{
   function onBackspace(event:KeyboardEvent){
    if(event.key!=='Backspace'||event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
@@ -240,11 +259,7 @@ export default function Workspace({userName,userId,onSignOut,onOpenAdmin,onOpenA
     return;
    }
    if(document.querySelector('[role="dialog"],dialog[open]'))return;
-   const previous=tabHistory.current.pop();
-   if(previous){
-    setActiveTab(previous.tab);
-    setSearch(previous.search);
-   }
+   if(window.history.state?.workspaceDepth>0)window.history.back();
   }
   window.addEventListener('keydown',onBackspace);
   return()=>window.removeEventListener('keydown',onBackspace);
